@@ -1,0 +1,510 @@
+<!-- index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ten Seconds Ago</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070b14;
+      color: #e6edf7;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .floating-label {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -100%);
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(7, 11, 20, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+
+    .floating-label.ghost {
+      background: rgba(8, 28, 48, 0.78);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #bae6fd;
+    }
+
+    .floating-label.alert {
+      background: rgba(120, 53, 15, 0.9);
+      border-color: #fbbf24;
+      color: #fef3c7;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #hud-top-left {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(11, 18, 32, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 185px;
+    }
+
+    #hud-level-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.02em;
+    }
+
+    #hud-ghosts {
+      font-size: 13px;
+      font-weight: 600;
+      color: #7dd3fc;
+    }
+
+    #hud-treasure {
+      font-size: 13px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+
+    #hud-treasure.collected {
+      color: #fbbf24;
+    }
+
+    #hud-top-center {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 10px;
+      background: rgba(11, 18, 32, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      color: #f8fafc;
+    }
+
+    #hud-top-center.low-time {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.55);
+    }
+
+    #pause-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(11, 18, 32, 0.84);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: manipulation;
+      transition: border-color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+    }
+
+    #pause-btn:hover {
+      border-color: #60a5fa;
+      filter: brightness(1.1);
+    }
+
+    #pause-btn:active {
+      transform: scale(0.97);
+    }
+
+    #debug-panel {
+      position: fixed;
+      top: 62px;
+      right: 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(7, 11, 20, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #bae6fd;
+      min-width: 140px;
+    }
+
+    #hud-message {
+      position: fixed;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 16px 26px;
+      border-radius: 12px;
+      background: rgba(11, 18, 32, 0.94);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #ecfdf5;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    #hud-message.warning {
+      border-color: rgba(248, 113, 113, 0.65);
+      color: #fef2f2;
+      pointer-events: none;
+    }
+
+    #next-level-btn {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+
+    #next-level-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    #next-level-btn:active {
+      transform: scale(0.98);
+    }
+
+    #hud-hint {
+      position: fixed;
+      left: 50%;
+      bottom: 58px;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 8px;
+      background: rgba(11, 18, 32, 0.76);
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      color: #93c5fd;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    #hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(11, 18, 32, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    #pause-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 28;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(7, 11, 20, 0.72);
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+    }
+
+    .pause-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.9);
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, filter 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      border-color: #60a5fa;
+      filter: brightness(1.1);
+    }
+
+    #title-screen,
+    #heist-win-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(13, 23, 42, 0.72), rgba(7, 11, 20, 0.92));
+      backdrop-filter: blur(4px);
+    }
+
+    .title-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 28px;
+      border-radius: 16px;
+      background: rgba(13, 21, 38, 0.94);
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .title-card.left-align {
+      text-align: left;
+    }
+
+    .title-heading {
+      margin: 0 0 6px 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #f8fafc;
+      text-align: center;
+    }
+
+    .title-tagline {
+      margin: 0 0 24px 0;
+      font-size: 14px;
+      color: #93c5fd;
+      text-align: center;
+      font-style: italic;
+    }
+
+    .pause-level-subtitle {
+      margin: 6px 0 0 0;
+      font-size: 14px;
+      color: #94a3b8;
+    }
+
+    .win-summary {
+      margin: 14px 0 24px 0;
+      font-size: 17px;
+      line-height: 1.5;
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    .field-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    #thief-name-input {
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 18px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: #070b14;
+      color: #f8fafc;
+      font-size: 15px;
+      outline: none;
+    }
+
+    #thief-name-input:focus {
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+    }
+
+    .swatch-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 24px;
+      justify-content: space-between;
+    }
+
+    .swatch-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.08);
+    }
+
+    .swatch-btn.selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.55);
+      transform: scale(1.1);
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.99);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="labels-layer"></div>
+
+  <div id="hud" class="hidden">
+    <div id="hud-top-left">
+      <div id="hud-level-name">Level 1</div>
+      <div id="hud-ghosts">Ghosts: 0/3</div>
+      <div id="hud-treasure">Treasure: no</div>
+    </div>
+    <div id="hud-top-center">12.0s</div>
+    <button id="pause-btn" type="button">Pause (P)</button>
+    <div id="debug-panel" class="hidden">
+      <div id="debug-tick">Tick: 0</div>
+      <div id="debug-fps">FPS: 60</div>
+      <div id="debug-state">State: playing</div>
+    </div>
+    <div id="hud-message" class="hidden">
+      <div id="hud-message-text"></div>
+      <button id="next-level-btn" class="hidden" type="button">Next level</button>
+    </div>
+    <div id="hud-hint" class="hidden"></div>
+    <div id="hud-bottom">WASD / Arrows: Move • R: Rewind • X: Retry • T: Restart • P: Pause • F3: Debug</div>
+  </div>
+
+  <div id="pause-overlay" class="hidden">
+    <div class="title-card">
+      <h2 class="title-heading">Paused</h2>
+      <p id="pause-level-name" class="pause-level-subtitle"></p>
+      <div class="pause-actions">
+        <button id="resume-btn" class="primary-btn" type="button">Resume</button>
+        <button id="pause-retry-btn" class="secondary-btn" type="button">Retry Run (X)</button>
+        <button id="pause-restart-btn" class="secondary-btn" type="button">Restart Level (T)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="title-screen">
+    <div class="title-card left-align">
+      <h1 class="title-heading">Ten Seconds Ago</h1>
+      <p class="title-tagline">Your crew is you, ten seconds ago.</p>
+
+      <label class="field-label" for="thief-name-input">Name your thief</label>
+      <input
+        id="thief-name-input"
+        type="text"
+        maxlength="14"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Shade"
+      />
+
+      <span class="field-label">Hood &amp; scarf color</span>
+      <div id="swatch-row" class="swatch-row"></div>
+
+      <button id="start-btn" class="primary-btn" type="button">Start</button>
+    </div>
+  </div>
+
+  <div id="heist-win-screen" class="hidden">
+    <div class="title-card">
+      <h1 class="title-heading">Heist Complete</h1>
+      <p id="heist-win-summary" class="win-summary"></p>
+      <button id="play-again-btn" class="primary-btn" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
