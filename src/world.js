@@ -51,6 +51,274 @@ function distPointToSegment(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - cx, pz - cz);
 }
 
+function createCanvas(size) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  return canvas;
+}
+
+function makeTiledTexture(canvas, cols, rows, isColor) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(cols, rows);
+  if (isColor) {
+    tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  return tex;
+}
+
+function buildFloorMaps(cols, rows, trackTex) {
+  const size = 256;
+
+  // Color map: beveled dark vault tile with subtle grain & corner bolts
+  const colorCanvas = createCanvas(size);
+  const cCtx = colorCanvas.getContext('2d');
+  cCtx.fillStyle = '#111c33';
+  cCtx.fillRect(0, 0, size, size);
+
+  // Subtle brushed metal streaks
+  for (let y = 0; y < size; y += 4) {
+    cCtx.fillStyle = y % 8 === 0 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.03)';
+    cCtx.fillRect(0, y, size, 2);
+  }
+
+  // Outer grout seam & inner bevel
+  cCtx.strokeStyle = '#090f1d';
+  cCtx.lineWidth = 10;
+  cCtx.strokeRect(0, 0, size, size);
+
+  cCtx.strokeStyle = 'rgba(125, 211, 252, 0.08)';
+  cCtx.lineWidth = 2;
+  cCtx.strokeRect(8, 8, size - 16, size - 16);
+
+  // Inner plate border
+  cCtx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+  cCtx.lineWidth = 2;
+  cCtx.strokeRect(24, 24, size - 48, size - 48);
+
+  // Corner bolts
+  cCtx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+  for (const [bx, by] of [[18, 18], [size - 18, 18], [18, size - 18], [size - 18, size - 18]]) {
+    cCtx.beginPath();
+    cCtx.arc(bx, by, 3, 0, Math.PI * 2);
+    cCtx.fill();
+  }
+
+  // Roughness map: glossy centers, matte seams
+  const roughCanvas = createCanvas(size);
+  const rCtx = roughCanvas.getContext('2d');
+  rCtx.fillStyle = '#969696';
+  rCtx.fillRect(0, 0, size, size);
+  rCtx.strokeStyle = '#f0f0f0';
+  rCtx.lineWidth = 12;
+  rCtx.strokeRect(0, 0, size, size);
+  rCtx.strokeStyle = '#c8c8c8';
+  rCtx.lineWidth = 3;
+  rCtx.strokeRect(24, 24, size - 48, size - 48);
+
+  // Bump map: recessed seams & subtle plate lines
+  const bumpCanvas = createCanvas(size);
+  const bCtx = bumpCanvas.getContext('2d');
+  bCtx.fillStyle = '#b4b4b4';
+  bCtx.fillRect(0, 0, size, size);
+  bCtx.strokeStyle = '#303030';
+  bCtx.lineWidth = 10;
+  bCtx.strokeRect(0, 0, size, size);
+  bCtx.strokeStyle = '#707070';
+  bCtx.lineWidth = 2;
+  bCtx.strokeRect(24, 24, size - 48, size - 48);
+
+  return {
+    map: trackTex(makeTiledTexture(colorCanvas, cols, rows, true)),
+    roughnessMap: trackTex(makeTiledTexture(roughCanvas, cols, rows, false)),
+    bumpMap: trackTex(makeTiledTexture(bumpCanvas, cols, rows, false))
+  };
+}
+
+function buildWallMaps(trackTex) {
+  const size = 256;
+
+  // Wall side texture
+  const sideCanvas = createCanvas(size);
+  const sCtx = sideCanvas.getContext('2d');
+  sCtx.fillStyle = '#273549';
+  sCtx.fillRect(0, 0, size, size);
+
+  for (let y = 0; y < size; y += 3) {
+    sCtx.fillStyle = y % 6 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.04)';
+    sCtx.fillRect(0, y, size, 1.5);
+  }
+
+  // Horizontal & vertical steel armor seams
+  sCtx.strokeStyle = '#151e2c';
+  sCtx.lineWidth = 6;
+  sCtx.strokeRect(3, 3, size - 6, size - 6);
+  sCtx.beginPath();
+  sCtx.moveTo(0, size * 0.5);
+  sCtx.lineTo(size, size * 0.5);
+  sCtx.moveTo(size * 0.5, 0);
+  sCtx.lineTo(size * 0.5, size);
+  sCtx.stroke();
+
+  sCtx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+  sCtx.lineWidth = 2;
+  sCtx.strokeRect(10, 10, size - 20, size - 20);
+
+  // Wall rivets
+  sCtx.fillStyle = 'rgba(203, 213, 225, 0.25)';
+  for (const [rx, ry] of [
+    [18, 18], [size - 18, 18], [18, size - 18], [size - 18, size - 18],
+    [size * 0.5 - 12, 18], [size * 0.5 + 12, 18],
+    [size * 0.5 - 12, size - 18], [size * 0.5 + 12, size - 18]
+  ]) {
+    sCtx.beginPath();
+    sCtx.arc(rx, ry, 3, 0, Math.PI * 2);
+    sCtx.fill();
+  }
+
+  // Wall bump map
+  const bumpCanvas = createCanvas(size);
+  const bCtx = bumpCanvas.getContext('2d');
+  bCtx.fillStyle = '#b0b0b0';
+  bCtx.fillRect(0, 0, size, size);
+  bCtx.strokeStyle = '#383838';
+  bCtx.lineWidth = 6;
+  bCtx.strokeRect(3, 3, size - 6, size - 6);
+  bCtx.beginPath();
+  bCtx.moveTo(0, size * 0.5);
+  bCtx.lineTo(size, size * 0.5);
+  bCtx.moveTo(size * 0.5, 0);
+  bCtx.lineTo(size * 0.5, size);
+  bCtx.stroke();
+
+  // Top cap texture
+  const capCanvas = createCanvas(size);
+  const cCtx = capCanvas.getContext('2d');
+  cCtx.fillStyle = '#3b4c66';
+  cCtx.fillRect(0, 0, size, size);
+  cCtx.strokeStyle = '#1e293b';
+  cCtx.lineWidth = 10;
+  cCtx.strokeRect(5, 5, size - 10, size - 10);
+  cCtx.fillStyle = '#2b394f';
+  cCtx.fillRect(28, 28, size - 56, size - 56);
+  cCtx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+  cCtx.lineWidth = 2;
+  cCtx.strokeRect(28, 28, size - 56, size - 56);
+
+  const sideMap = trackTex(makeTiledTexture(sideCanvas, 1, 1, true));
+  const bumpMap = trackTex(makeTiledTexture(bumpCanvas, 1, 1, false));
+  const capMap = trackTex(makeTiledTexture(capCanvas, 1, 1, true));
+
+  return { sideMap, bumpMap, capMap };
+}
+
+function buildDoorHazardTexture(trackTex) {
+  const size = 256;
+  const canvas = createCanvas(size);
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0c1322';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.fillStyle = '#ffffff';
+  const stripeW = 32;
+  for (let i = -size; i < size * 2; i += stripeW * 2) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + stripeW, 0);
+    ctx.lineTo(i + stripeW - size, size);
+    ctx.lineTo(i - size, size);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Metal frame border so edges stay crisp
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 16;
+  ctx.strokeRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+function buildExitPadTexture(trackTex) {
+  const size = 256;
+  const canvas = createCanvas(size);
+  const ctx = canvas.getContext('2d');
+
+  ctx.clearRect(0, 0, size, size);
+  const cx = size / 2;
+  const cy = size / 2;
+
+  ctx.strokeStyle = '#34d399';
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 104, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Concentric chevrons pointing inward
+  ctx.strokeStyle = '#a7f3d0';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const offset of [-28, 8]) {
+    ctx.beginPath();
+    ctx.moveTo(cx - 38, cy + offset + 22);
+    ctx.lineTo(cx, cy + offset - 14);
+    ctx.lineTo(cx + 38, cy + offset + 22);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+function buildWarpPadTexture(trackTex) {
+  const size = 256;
+  const canvas = createCanvas(size);
+  const ctx = canvas.getContext('2d');
+
+  ctx.clearRect(0, 0, size, size);
+  const cx = size / 2;
+  const cy = size / 2;
+
+  const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 118);
+  grad.addColorStop(0, 'rgba(216, 180, 254, 0.85)');
+  grad.addColorStop(0.55, 'rgba(168, 85, 247, 0.45)');
+  grad.addColorStop(1, 'rgba(168, 85, 247, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#e9d5ff';
+  ctx.lineWidth = 8;
+  ctx.setLineDash([28, 16]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, 92, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.setLineDash([18, 14]);
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 58, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
 export function createWorld(scene, levelData) {
   const group = new THREE.Group();
   scene.add(group);
@@ -74,10 +342,12 @@ export function createWorld(scene, levelData) {
   const lasers = [];
   const teleporters = [];
   const warpVisualRings = [];
+  const warpPadDiscs = [];
   const doorOpenState = {};
 
   const geometries = [];
   const materials = [];
+  const textures = [];
 
   function trackGeo(geo) {
     geometries.push(geo);
@@ -89,13 +359,28 @@ export function createWorld(scene, levelData) {
     return mat;
   }
 
+  function trackTex(tex) {
+    textures.push(tex);
+    return tex;
+  }
+
+  const floorMaps = buildFloorMaps(cols, rows, trackTex);
+  const wallMaps = buildWallMaps(trackTex);
+  const doorHazardTex = buildDoorHazardTexture(trackTex);
+  const exitPadTex = buildExitPadTexture(trackTex);
+  const warpPadTex = buildWarpPadTexture(trackTex);
+
   // Room floor
   const floorGeo = trackGeo(new THREE.PlaneGeometry(cols, rows));
   const floorMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: LEVEL_FLOOR_COLOR,
-      roughness: 0.9,
-      metalness: 0.08
+      color: 0xffffff,
+      map: floorMaps.map,
+      roughnessMap: floorMaps.roughnessMap,
+      bumpMap: floorMaps.bumpMap,
+      bumpScale: 0.025,
+      roughness: 0.85,
+      metalness: 0.2
     })
   );
   const floorMesh = new THREE.Mesh(floorGeo, floorMat);
@@ -104,7 +389,7 @@ export function createWorld(scene, levelData) {
   floorMesh.receiveShadow = true;
   group.add(floorMesh);
 
-  // Cell grid overlay on floor
+  // Faint cell grid overlay on floor
   const gridPoints = [];
   for (let c = 0; c <= cols; c += 1) {
     gridPoints.push(new THREE.Vector3(c, 0.003, 0));
@@ -119,7 +404,7 @@ export function createWorld(scene, levelData) {
     new THREE.LineBasicMaterial({
       color: GRID_COLOR_PRIMARY,
       transparent: true,
-      opacity: 0.65
+      opacity: 0.35
     })
   );
   const gridLines = new THREE.LineSegments(gridGeo, gridMat);
@@ -138,21 +423,25 @@ export function createWorld(scene, levelData) {
   baseMesh.receiveShadow = true;
   group.add(baseMesh);
 
-  // Shared wall geometry and materials
+  // Shared wall geometry and textured materials
   const wallGeo = trackGeo(new THREE.BoxGeometry(1, WALL_HEIGHT, 1));
   const wallCapGeo = trackGeo(new THREE.BoxGeometry(1.01, 0.08, 1.01));
   const wallMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: WALL_COLOR,
-      roughness: 0.8,
-      metalness: 0.15
+      color: 0xffffff,
+      map: wallMaps.sideMap,
+      bumpMap: wallMaps.bumpMap,
+      bumpScale: 0.03,
+      roughness: 0.72,
+      metalness: 0.28
     })
   );
   const wallCapMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: WALL_TOP_COLOR,
-      roughness: 0.65,
-      metalness: 0.2
+      color: 0xffffff,
+      map: wallMaps.capMap,
+      roughness: 0.58,
+      metalness: 0.32
     })
   );
 
@@ -259,17 +548,17 @@ export function createWorld(scene, levelData) {
       } else if (ch === 'E') {
         exitPos = { x: cellX, z: cellZ };
 
-        const exitDiscGeo = trackGeo(new THREE.CircleGeometry(0.42, 24));
+        const exitDiscGeo = trackGeo(new THREE.PlaneGeometry(0.9, 0.9));
         const exitDiscMat = trackMat(
           new THREE.MeshBasicMaterial({
-            color: EXIT_COLOR,
+            map: exitPadTex,
             transparent: true,
-            opacity: 0.5
+            depthWrite: false
           })
         );
         const exitDisc = new THREE.Mesh(exitDiscGeo, exitDiscMat);
         exitDisc.rotation.x = -Math.PI / 2;
-        exitDisc.position.set(cellX, 0.01, cellZ);
+        exitDisc.position.set(cellX, 0.012, cellZ);
         group.add(exitDisc);
 
         const exitBeaconGeo = trackGeo(
@@ -280,7 +569,7 @@ export function createWorld(scene, levelData) {
             color: 0x34d399,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.26,
+            opacity: 0.22,
             depthWrite: false
           })
         );
@@ -293,7 +582,7 @@ export function createWorld(scene, levelData) {
             color: 0x6ee7b7,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.95
+            opacity: 0.9
           })
         );
         exitRingMesh = new THREE.Mesh(padGeo, exitRingMat);
@@ -389,7 +678,7 @@ export function createWorld(scene, levelData) {
         }
         group.add(postA, postB);
 
-        // Bright glowing split sliding door leaves
+        // Hazard-striped glowing split sliding door leaves
         const leafGeo = trackGeo(
           verticalWall
             ? new THREE.BoxGeometry(0.24, WALL_HEIGHT - 0.06, 0.46)
@@ -398,10 +687,12 @@ export function createWorld(scene, levelData) {
         const leafMat = trackMat(
           new THREE.MeshStandardMaterial({
             color: channelColor,
+            map: doorHazardTex,
             emissive: channelColor,
+            emissiveMap: doorHazardTex,
             emissiveIntensity: 0.9,
-            roughness: 0.35,
-            metalness: 0.25
+            roughness: 0.4,
+            metalness: 0.35
           })
         );
 
@@ -537,8 +828,8 @@ export function createWorld(scene, levelData) {
     });
   }
 
-  // Build paired warp pads (teleporters)
-  const warpDiscGeo = trackGeo(new THREE.CircleGeometry(0.38, 24));
+  // Build paired warp pads (teleporters) with textured rune decals
+  const warpDiscGeo = trackGeo(new THREE.PlaneGeometry(0.92, 0.92));
   const warpOuterRingGeo = trackGeo(new THREE.RingGeometry(0.32, 0.42, 24));
   const warpFloatRingGeo = trackGeo(new THREE.TorusGeometry(0.28, 0.03, 10, 24));
 
@@ -549,15 +840,16 @@ export function createWorld(scene, levelData) {
     for (const [px, pz] of [[ax, az], [bx, bz]]) {
       const discMat = trackMat(
         new THREE.MeshBasicMaterial({
-          color: WARP_COLOR,
+          map: warpPadTex,
           transparent: true,
-          opacity: 0.35
+          depthWrite: false
         })
       );
       const disc = new THREE.Mesh(warpDiscGeo, discMat);
       disc.rotation.x = -Math.PI / 2;
-      disc.position.set(px, 0.011, pz);
+      disc.position.set(px, 0.012, pz);
       group.add(disc);
+      warpPadDiscs.push(disc);
 
       const outerMat = trackMat(
         new THREE.MeshBasicMaterial({
@@ -726,7 +1018,6 @@ export function createWorld(scene, levelData) {
   function resolvePlayerMovement(player, dx, dz) {
     const r = PLAYER_RADIUS;
 
-    // 1. Move on X, then resolve X against solid cells
     if (dx !== 0) {
       const prevX = player.x;
       player.x += dx;
@@ -748,7 +1039,6 @@ export function createWorld(scene, levelData) {
       }
     }
 
-    // 2. Move on Z, then resolve Z against solid cells
     if (dz !== 0) {
       const prevZ = player.z;
       player.z += dz;
@@ -911,6 +1201,10 @@ export function createWorld(scene, levelData) {
       ring.scale.set(s, s, 1);
     }
 
+    for (let i = 0; i < warpPadDiscs.length; i += 1) {
+      warpPadDiscs[i].rotation.z = elapsedSec * (i % 2 === 0 ? 1.4 : -1.4);
+    }
+
     for (const btn of buttons) {
       btn.padMesh.position.y = btn.isPressed ? 0.025 : 0.055;
       btn.padMat.emissiveIntensity = btn.isPressed ? 1.85 : 0.35;
@@ -953,6 +1247,9 @@ export function createWorld(scene, levelData) {
     }
     for (const mat of materials) {
       mat.dispose();
+    }
+    for (const tex of textures) {
+      tex.dispose();
     }
   }
 

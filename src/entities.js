@@ -14,15 +14,44 @@ import {
   VISION_RAY_SEGMENTS
 } from './config.js';
 
+function createClothBumpTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+
+  for (let y = 0; y < size; y += 4) {
+    for (let x = 0; x < size; x += 4) {
+      const checker = ((x + y) / 4) % 2 === 0;
+      ctx.fillStyle = checker ? '#9a9a9a' : '#686868';
+      ctx.fillRect(x, y, 3, 3);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+
 export function createHumanoid(color, options = {}) {
   const isGhost = Boolean(options.isGhost);
   const isGuard = Boolean(options.isGuard);
   const group = new THREE.Group();
 
+  const clothBumpTex = isGhost ? null : createClothBumpTexture();
+
   const bodyMat = new THREE.MeshStandardMaterial({
     color: isGhost ? 0x38bdf8 : isGuard ? 0x334155 : 0x1e293b,
     roughness: 0.75,
     metalness: 0.1,
+    bumpMap: clothBumpTex,
+    bumpScale: 0.015,
     transparent: isGhost,
     opacity: isGhost ? 0.45 : 1,
     emissive: isGhost ? 0x0284c7 : 0x000000,
@@ -44,6 +73,8 @@ export function createHumanoid(color, options = {}) {
     color: isGhost ? 0x60a5fa : color,
     roughness: 0.55,
     metalness: 0.1,
+    bumpMap: clothBumpTex,
+    bumpScale: 0.015,
     transparent: isGhost,
     opacity: isGhost ? 0.45 : 1,
     emissive: isGhost ? 0x38bdf8 : isGuard ? 0x991b1b : 0x000000,
@@ -156,14 +187,20 @@ export function createHumanoid(color, options = {}) {
   function dispose() {
     const geometries = new Set();
     const materials = new Set();
+    const textures = new Set();
     group.traverse((child) => {
       if (child.isMesh || child.isLine) {
         if (child.geometry) geometries.add(child.geometry);
-        if (child.material) materials.add(child.material);
+        if (child.material) {
+          materials.add(child.material);
+          if (child.material.map) textures.add(child.material.map);
+          if (child.material.bumpMap) textures.add(child.material.bumpMap);
+        }
       }
     });
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
+    textures.forEach((t) => t.dispose());
   }
 
   return {
