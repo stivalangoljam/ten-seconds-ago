@@ -520,7 +520,7 @@ function loadLevel(levelIndex, countAsTry = true) {
   dirLight.shadow.camera.updateProjectionMatrix();
 
   ui.setLevelName(`${currentLevelData.name} (${currentLevelIndex + 1}/${LEVELS.length})`);
-  ui.setHint(currentLevelData.hint || '');
+  ui.setHint(currentLevelIndex === 0 ? currentLevelData.hint || '' : '');
   resetRun(countAsTry);
   cameraCtrl.snapTo(player.x, player.z);
 }
