@@ -7,6 +7,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="screen-orientation" content="landscape" />
+  <meta name="theme-color" content="#070b14" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <title>Ten Seconds Ago</title>
   <script type="importmap">
     {
@@ -796,6 +800,13 @@
         if (t && t.closest && t.closest('#start-btn, .level-card-btn')) goLandscape();
       }, true);
     })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./service-worker.js').catch(function () {});
+      });
+    }
   </script>
   <script type="module" src="./src/main.js"></script>
 </body>
