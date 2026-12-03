@@ -12,8 +12,9 @@ export function createCamera(aspect) {
 
   const angleRad = (CAMERA_ANGLE_DEG * Math.PI) / 180;
   const sinAngle = Math.sin(angleRad);
-  const offsetY = sinAngle * CAMERA_DISTANCE;
-  const offsetZ = Math.cos(angleRad) * CAMERA_DISTANCE;
+  let distance = CAMERA_DISTANCE;
+  let offsetY = sinAngle * distance;
+  let offsetZ = Math.cos(angleRad) * distance;
   const halfFovTan = Math.tan(((CAMERA_FOV * 0.5) * Math.PI) / 180);
 
   const currentTarget = new THREE.Vector3(0, 0, 0);
@@ -40,6 +41,14 @@ export function createCamera(aspect) {
     camera.lookAt(currentTarget.x, 0, currentTarget.z);
   }
 
+  function setDistance(d) {
+    if (!Number.isFinite(d) || d <= 0 || d === distance) return;
+    distance = d;
+    offsetY = sinAngle * distance;
+    offsetZ = Math.cos(angleRad) * distance;
+    applyTransform();
+  }
+
   function setBounds(minX, maxX, minZ, maxZ) {
     bounds = { minX, maxX, minZ, maxZ };
   }
@@ -56,7 +65,7 @@ export function createCamera(aspect) {
   }
 
   function panByScreenDelta(dxPx, dyPx, anchorX, anchorZ, viewportHeight) {
-    const worldPerPx = (2 * CAMERA_DISTANCE * halfFovTan) / Math.max(300, viewportHeight);
+    const worldPerPx = (2 * distance * halfFovTan) / Math.max(300, viewportHeight);
     const rawX = anchorX + panX - dxPx * worldPerPx;
     const rawZ = anchorZ + panZ - (dyPx * worldPerPx) / (sinAngle || 1);
     const clamped = clampPoint(rawX, rawZ);
@@ -104,6 +113,7 @@ export function createCamera(aspect) {
   return {
     camera,
     setBounds,
+    setDistance,
     clearPan,
     snapTo,
     panByScreenDelta,

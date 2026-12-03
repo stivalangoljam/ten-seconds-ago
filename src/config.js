@@ -62,7 +62,7 @@ export const CHANNEL_COLORS = {
   c: 0xa855f7
 };
 
-export const AMBIENT_LIGHT_COLOR = 0x334155;
+export const AMBIENT_LIGHT_COLOR = 0x3f5273;
 export const AMBIENT_LIGHT_INTENSITY = 0.75;
 export const HEMI_SKY_COLOR = 0x60a5fa;
 export const HEMI_GROUND_COLOR = 0x0b1120;
@@ -78,6 +78,9 @@ export const CAMERA_FOV = 40;
 export const CAMERA_ANGLE_DEG = 55;
 export const CAMERA_DISTANCE = 15;
 export const CAMERA_LERP_SPEED = 8;
+
+// Phone / touch tuning (lower = more zoomed in; desktop uses CAMERA_DISTANCE)
+export const MOBILE_CAMERA_DISTANCE = 9.5;
 
 export const DEFAULT_PLAYER_NAME = 'Shade';
 export const MAX_NAME_LENGTH = 14;

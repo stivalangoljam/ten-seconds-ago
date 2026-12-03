@@ -24,6 +24,8 @@ import {
   HEMI_GROUND_COLOR,
   HEMI_INTENSITY,
   HEMI_SKY_COLOR,
+  CAMERA_DISTANCE,
+  MOBILE_CAMERA_DISTANCE,
   LABEL_HEIGHT_OFFSET,
   MAX_TICKS_PER_FRAME,
   PLAYER_SPEED,
@@ -95,6 +97,14 @@ scene.add(dirLight);
 scene.add(dirLight.target);
 
 const cameraCtrl = createCamera(window.innerWidth / window.innerHeight);
+
+// Phones: fixed, zoomed-in camera (small screens).
+const coarseQuery = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
+function applyDeviceTuning() {
+  const mobile = !!(coarseQuery && coarseQuery.matches);
+  cameraCtrl.setDistance(mobile ? MOBILE_CAMERA_DISTANCE : CAMERA_DISTANCE);
+}
+applyDeviceTuning();
 
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -331,6 +341,9 @@ function getLevel1TutorialHint() {
 canvas.addEventListener('pointerdown', (e) => {
   if (!isStarted || heistWon || isPaused || isLevelSelectOpen) return;
   if (panPointerId !== null) return;
+  // Touch screens: only the right half pans the map, so a slightly-missed
+  // joystick touch with the left thumb never drags the camera.
+  if (e.pointerType === 'touch' && e.clientX < window.innerWidth * 0.5) return;
   panPointerId = e.pointerId;
   lastPanX = e.clientX;
   lastPanY = e.clientY;
@@ -548,6 +561,7 @@ function handleResize() {
   composer.setSize(width, height);
   bloomPass.resolution.set(width, height);
   cameraCtrl.resize(width / height);
+  applyDeviceTuning();
 }
 
 window.addEventListener('resize', handleResize);

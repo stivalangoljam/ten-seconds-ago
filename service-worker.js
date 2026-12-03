@@ -1,5 +1,5 @@
 // Bump CACHE_VERSION whenever you deploy changes so players get the new files.
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_NAME = `ten-seconds-ago-${CACHE_VERSION}`;
 
 const CORE_ASSETS = [

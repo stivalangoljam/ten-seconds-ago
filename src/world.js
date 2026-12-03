@@ -75,7 +75,7 @@ function buildFloorMaps(cols, rows, trackTex) {
   // Color map: beveled dark vault tile with subtle grain & corner bolts
   const colorCanvas = createCanvas(size);
   const cCtx = colorCanvas.getContext('2d');
-  cCtx.fillStyle = '#111c33';
+  cCtx.fillStyle = '#1b2c4d';
   cCtx.fillRect(0, 0, size, size);
 
   // Subtle brushed metal streaks
@@ -85,7 +85,7 @@ function buildFloorMaps(cols, rows, trackTex) {
   }
 
   // Outer grout seam & inner bevel
-  cCtx.strokeStyle = '#090f1d';
+  cCtx.strokeStyle = '#101b34';
   cCtx.lineWidth = 10;
   cCtx.strokeRect(0, 0, size, size);
 
@@ -94,7 +94,7 @@ function buildFloorMaps(cols, rows, trackTex) {
   cCtx.strokeRect(8, 8, size - 16, size - 16);
 
   // Inner plate border
-  cCtx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+  cCtx.strokeStyle = 'rgba(20, 32, 58, 0.75)';
   cCtx.lineWidth = 2;
   cCtx.strokeRect(24, 24, size - 48, size - 48);
 
@@ -143,7 +143,7 @@ function buildWallMaps(trackTex) {
   // Wall side texture
   const sideCanvas = createCanvas(size);
   const sCtx = sideCanvas.getContext('2d');
-  sCtx.fillStyle = '#273549';
+  sCtx.fillStyle = '#3a5278';
   sCtx.fillRect(0, 0, size, size);
 
   for (let y = 0; y < size; y += 3) {
@@ -152,7 +152,7 @@ function buildWallMaps(trackTex) {
   }
 
   // Horizontal & vertical steel armor seams
-  sCtx.strokeStyle = '#151e2c';
+  sCtx.strokeStyle = '#22314d';
   sCtx.lineWidth = 6;
   sCtx.strokeRect(3, 3, size - 6, size - 6);
   sCtx.beginPath();
@@ -196,12 +196,12 @@ function buildWallMaps(trackTex) {
   // Top cap texture
   const capCanvas = createCanvas(size);
   const cCtx = capCanvas.getContext('2d');
-  cCtx.fillStyle = '#3b4c66';
+  cCtx.fillStyle = '#5a739b';
   cCtx.fillRect(0, 0, size, size);
-  cCtx.strokeStyle = '#1e293b';
+  cCtx.strokeStyle = '#2f4263';
   cCtx.lineWidth = 10;
   cCtx.strokeRect(5, 5, size - 10, size - 10);
-  cCtx.fillStyle = '#2b394f';
+  cCtx.fillStyle = '#425a82';
   cCtx.fillRect(28, 28, size - 56, size - 56);
   cCtx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
   cCtx.lineWidth = 2;
