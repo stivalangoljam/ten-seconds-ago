@@ -545,7 +545,8 @@ export const LEVELS = [
         path: [
           [6.5, 1.5],
           [9.5, 1.5],
-          [9.5, 3.5]
+          [9.5, 3.5],
+          [9.5, 1.5]
         ],
         speed: 2.35,
         fovDeg: 68,
@@ -630,8 +631,15 @@ export const LEVELS = [
       {
         path: [
           [12.5, 1.5],
+          [15.5, 1.5],
+          [15.5, 3.5],
+          [12.5, 3.5],
           [12.5, 5.5],
-          [16.5, 5.5]
+          [16.5, 5.5],
+          [12.5, 5.5],
+          [12.5, 3.5],
+          [15.5, 3.5],
+          [15.5, 1.5]
         ],
         speed: 2.3,
         fovDeg: 66,
@@ -639,8 +647,10 @@ export const LEVELS = [
       },
       {
         path: [
-          [6.5, 1.5],
-          [6.5, 5.5]
+          [5.5, 1.5],
+          [7.5, 1.5],
+          [7.5, 5.5],
+          [5.5, 5.5]
         ],
         speed: 2.15,
         fovDeg: 64,
@@ -658,7 +668,7 @@ export const LEVELS = [
       },
       {
         pos: [19.5, 1.5],
-        baseAngleDeg: -135,
+        baseAngleDeg: -45,
         sweepDeg: 60,
         speedDeg: 64,
         fovDeg: 45,
@@ -819,6 +829,8 @@ export const LEVELS = [
           [8.5, 1.5],
           [13.5, 1.5],
           [13.5, 5.5],
+          [13.5, 3.5],
+          [8.5, 3.5],
           [8.5, 5.5]
         ],
         speed: 2.55,
@@ -838,10 +850,14 @@ export const LEVELS = [
       },
       {
         path: [
-          [15.5, 9.5],
-          [20.5, 9.5],
+          [15.5, 10.5],
+          [20.5, 10.5],
           [20.5, 4.5],
-          [15.5, 4.5]
+          [15.5, 4.5],
+          [15.5, 5.5],
+          [19.5, 5.5],
+          [19.5, 7.5],
+          [15.5, 7.5]
         ],
         speed: 2.45,
         fovDeg: 68,
@@ -851,7 +867,7 @@ export const LEVELS = [
     cameras: [
       {
         pos: [11.5, 3.5],
-        baseAngleDeg: 0,
+        baseAngleDeg: -90,
         sweepDeg: 70,
         speedDeg: 70,
         fovDeg: 48,
@@ -859,7 +875,7 @@ export const LEVELS = [
       },
       {
         pos: [10.5, 11.5],
-        baseAngleDeg: 180,
+        baseAngleDeg: 90,
         sweepDeg: 70,
         speedDeg: 70,
         fovDeg: 48,

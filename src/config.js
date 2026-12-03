@@ -10,7 +10,7 @@ export const DEFAULT_RUN_SECONDS = 12;
 export const DEFAULT_MAX_GHOSTS = 3;
 
 // Set to false when ready to require clearing each level to unlock the next.
-export const UNLOCK_ALL_LEVELS = true;
+export const UNLOCK_ALL_LEVELS = false;
 
 export const SCENE_BG_COLOR = 0x070b14;
 export const FOG_COLOR = 0x070b14;
