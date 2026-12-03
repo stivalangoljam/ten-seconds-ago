@@ -1,31 +1,55 @@
 // src/levels.js
-import { DEFAULT_MAX_GHOSTS } from './config.js';
-
 export const LEVELS = [
   {
-    name: '1. The Warm-Up',
-    runSeconds: 14,
-    maxGhosts: DEFAULT_MAX_GHOSTS,
+    name: '1. Tutorial',
+    runSeconds: 60,
+    maxGhosts: 2,
     map: [
-      '###############',
-      '#P....#.......#',
-      '#..#..#..###..#',
-      '#..#.....#T...#',
-      '#..####..#.#..#',
-      '#.............#',
-      '#......#....E.#',
-      '#......#......#',
-      '###############'
+      '############################',
+      '#P..#......#.....#....#....#',
+      '#a..A.................#..T.#',
+      '#...#..#...#.....#....#....#',
+      '#...#......#..........#...E#',
+      '############################'
     ],
-    lasers: [],
-    guards: [],
-    cameras: [],
-    teleporters: [],
-    hint: 'Grab the treasure and reach the green exit.'
+    lasers: [
+      {
+        from: [11.5, 2.0],
+        to: [11.5, 3.0],
+        cycleTicks: 180,
+        onTicks: 54,
+        phaseTicks: 0
+      }
+    ],
+    guards: [
+      {
+        path: [
+          [8.5, 4.5],
+          [6.5, 4.5]
+        ],
+        speed: 1.4,
+        fovDeg: 55,
+        range: 2.8
+      }
+    ],
+    cameras: [
+      {
+        pos: [15.5, 4.5],
+        baseAngleDeg: -140,
+        sweepDeg: 40,
+        speedDeg: 40,
+        fovDeg: 40,
+        range: 3.2
+      }
+    ],
+    teleporters: [
+      { a: [20.5, 2.5], b: [23.5, 2.5] }
+    ],
+    hint: 'Step 1: Walk onto the glowing orange button "a" below you.'
   },
   {
     name: '2. Hold the Door',
-    runSeconds: 13,
+    runSeconds: 12,
     maxGhosts: 1,
     map: [
       '################',
@@ -40,9 +64,18 @@ export const LEVELS = [
     ],
     lasers: [],
     guards: [],
-    cameras: [],
+    cameras: [
+      {
+        pos: [5.5, 1.5],
+        baseAngleDeg: 0,
+        sweepDeg: 60,
+        speedDeg: 55,
+        fovDeg: 45,
+        range: 5.0
+      }
+    ],
     teleporters: [],
-    hint: 'Stand on button "a" and press R. Your ghost will hold door "A" open!'
+    hint: 'Stand on "a" & press R to hold Door A, and watch out for the sweeping camera!'
   },
   {
     name: '3. Red Line',
@@ -60,12 +93,29 @@ export const LEVELS = [
       '################'
     ],
     lasers: [
-      { from: [7.5, 3.0], to: [7.5, 5.0], disabledBy: 'a' }
+      { from: [7.5, 3.0], to: [7.5, 5.0], disabledBy: 'a' },
+      {
+        from: [13.0, 6.5],
+        to: [15.0, 6.5],
+        cycleTicks: 140,
+        onTicks: 70,
+        phaseTicks: 0
+      }
     ],
-    guards: [],
+    guards: [
+      {
+        path: [
+          [9.5, 1.5],
+          [9.5, 7.5]
+        ],
+        speed: 2.0,
+        fovDeg: 65,
+        range: 4.2
+      }
+    ],
     cameras: [],
     teleporters: [],
-    hint: 'Stand on button "a" and press R. Cross once your ghost disables the red laser.'
+    hint: 'Disable the static laser with "a", slip past the vault guard, and time the pulsing exit laser!'
   },
   {
     name: '4. Night Shift',
@@ -95,24 +145,44 @@ export const LEVELS = [
         speed: 2.4,
         fovDeg: 70,
         range: 5.0
+      },
+      {
+        path: [
+          [11.5, 6.5],
+          [5.5, 6.5],
+          [5.5, 3.5],
+          [11.5, 3.5]
+        ],
+        speed: 2.3,
+        fovDeg: 68,
+        range: 4.8
       }
     ],
-    cameras: [],
+    cameras: [
+      {
+        pos: [15.5, 1.5],
+        baseAngleDeg: 0,
+        sweepDeg: 60,
+        speedDeg: 55,
+        fovDeg: 45,
+        range: 5.0
+      }
+    ],
     teleporters: [],
-    hint: 'Stay out of the guard\'s red vision cone — or send a ghost to distract them!'
+    hint: 'Two opposing guards circle the core + a camera watches T — use a ghost to distract them!'
   },
   {
     name: '5. The Grand Vault',
-    runSeconds: 15,
+    runSeconds: 16,
     maxGhosts: 2,
     map: [
       '##################',
       '#P....#.....#....#',
       '#..#..#.....#....#',
-      '#a.#..#.....#....#',
+      '#..#..#.....#....#',
       '#.....A..........#',
       '#..#..#.....#....#',
-      '#b.#..#.....#.T..#',
+      '#a.#..#...b.#.T..#',
       '#.....#.....#....#',
       '#.....#.....#..E.#',
       '##################'
@@ -133,7 +203,7 @@ export const LEVELS = [
     ],
     cameras: [],
     teleporters: [],
-    hint: 'Use 2 ghosts: hold "a" for door "A" and "b" for the laser, then slip past the guard!'
+    hint: 'Ghost #1 holds "a" for door A, then sneak past the guard to hold "b" for the laser!'
   },
   {
     name: '6. Crossfire',
@@ -142,12 +212,12 @@ export const LEVELS = [
     map: [
       '##################',
       '#P......#.....#..#',
-      '#..###..#..####..#',
-      '#a......#.....#..#',
+      '#..###..#..#b.#..#',
+      '#.......#.....#..#',
       '#..###........#..#',
-      '#b......#.....#T.#',
+      '#.......#.....#T.#',
       '#..###..#.....#..#',
-      '#.......#........#',
+      '#a......#........#',
       '#..###..#..####..#',
       '#.......#.....#E.#',
       '##################'
@@ -169,23 +239,23 @@ export const LEVELS = [
     ],
     cameras: [],
     teleporters: [],
-    hint: 'Disable both laser gates with "a" and "b", then cross behind the center guard.'
+    hint: 'Ghost #1 disables Laser 1 on "a"; cross & slip behind the guard to hold "b" for Laser 2!'
   },
   {
     name: '7. Decoy Protocol',
-    runSeconds: 16,
+    runSeconds: 17,
     maxGhosts: 3,
     map: [
       '##################',
-      '#P.....#......#..#',
+      '#P.....#..b...#..#',
       '#..##..#..#...#..#',
-      '#a.....A......#..#',
+      '#......A......#..#',
       '#..##..#..#...#..#',
       '#......#......B..#',
       '#..##..#..#...#..#',
       '#......#..#...#T.#',
       '#..##..#..#...#..#',
-      '#b.....#......#E.#',
+      '#a.....#......#E.#',
       '##################'
     ],
     lasers: [],
@@ -211,7 +281,7 @@ export const LEVELS = [
     ],
     cameras: [],
     teleporters: [],
-    hint: 'Hold "a" and "b" for both doors, and optionally send Ghost #3 as a decoy!'
+    hint: 'Hold "a" for Door A, sneak into the center hall to hold "b" for Door B (Ghost #3 can decoy)!'
   },
   {
     name: '8. Mastermind',
@@ -219,16 +289,16 @@ export const LEVELS = [
     maxGhosts: 3,
     map: [
       '####################',
-      '#P.....#.....#..#..#',
+      '#P.....#..b..#..#..#',
       '#..##..#..#..#..#..#',
-      '#a.....A.....#..#..#',
+      '#......A.....#..#..#',
       '#..##..#..#..#..#..#',
-      '#b.....#.....B..#T.#',
+      '#......#.....B..#T.#',
       '#..##..#..#..#..#..#',
       '#......#.....#..#..#',
-      '#c.....#..#..#.....#',
+      '#......#..#..#.....#',
       '#..##..#.....#..#..#',
-      '#......#.....#..#E.#',
+      '#a.....#.....#c.#E.#',
       '####################'
     ],
     lasers: [
@@ -256,7 +326,7 @@ export const LEVELS = [
     ],
     cameras: [],
     teleporters: [],
-    hint: 'Use 3 ghosts on "a", "b", and "c" — then thread past both guards to the final vault!'
+    hint: 'Relay chain: Ghost #1 holds "a" -> Ghost #2 reaches "b" -> Ghost #3 reaches "c"!'
   },
   {
     name: '9. Blink & Warp',
@@ -306,16 +376,16 @@ export const LEVELS = [
     maxGhosts: 3,
     map: [
       '####################',
-      '#P.....#.....#.....#',
+      '#P.....#b....#.....#',
       '#..##..#..#..#..#..#',
-      '#a.....A..#..#..#T.#',
-      '#..##..#..#..#..#..#',
-      '#b.....#.....#..#..#',
+      '#......A..#..#..#T.#',
       '#..##..#..#..#..#..#',
       '#......#.....#..#..#',
-      '#c.....#..#..#.....#',
       '#..##..#..#..#..#..#',
-      '#......#.....#..#E.#',
+      '#......#.....#..#..#',
+      '#......#..#..#.....#',
+      '#..##..#..#..#..#..#',
+      '#a.....#.....#c.#E.#',
       '####################'
     ],
     lasers: [
@@ -363,7 +433,7 @@ export const LEVELS = [
     teleporters: [
       { a: [11.5, 7.5], b: [14.5, 2.5] }
     ],
-    hint: 'Hold a (door), b (camera), c (laser), then use the Warp Pad to breach the final vault!'
+    hint: 'Hold "a" (Door A), sneak to "b" (Camera), warp to "c" (Laser), then claim the vault!'
   },
   {
     name: '11. Courtyard',
@@ -438,19 +508,19 @@ export const LEVELS = [
   },
   {
     name: '12. Switchback',
-    runSeconds: 20,
+    runSeconds: 21,
     maxGhosts: 3,
     map: [
       '#####################',
-      '#P...#.....#.....#T.#',
+      '#P...#...a.#.....#T.#',
       '#..#.#..#..#..#..#..#',
-      '#a.#....#..#..#.....#',
+      '#..#....#..#..#.....#',
       '#..####A####..####..#',
-      '#b...#.....#.....####',
+      '#....#.....#.....####',
       '#..#.#..#..#..#..#..#',
-      '#c.#.#..#..B..#.....#',
+      '#..#.#..#..B..#.....#',
       '#..#.#..#..#..#..#..#',
-      '#....#.....#..#..#E.#',
+      '#c...#...b.#..#..#E.#',
       '#####################'
     ],
     lasers: [
@@ -510,11 +580,11 @@ export const LEVELS = [
       }
     ],
     teleporters: [],
-    hint: 'Serpentine security bays: hold a, b, c, wind through A & B, and time both vault lasers!'
+    hint: 'Serpentine relay: hold "c" (Laser), reach "a" in Bay 2 Top (Door A), reach "b" below (Door B)!'
   },
   {
     name: '13. Twin Towers',
-    runSeconds: 20,
+    runSeconds: 21,
     maxGhosts: 3,
     map: [
       '#####################',
@@ -522,9 +592,9 @@ export const LEVELS = [
       '#.#.#.#.#..###..#...#',
       '#...A.#....#....#...#',
       '#.#.#.#....#..###...#',
-      '#...#...#..#........#',
+      '#...#...#..#.......a#',
       '#####################',
-      '#..#..#..a...P......#',
+      '#..#..#......P.....b#',
       '#..####..###..##....#',
       '#.....#..........#..#',
       '#E....B..c.......#..#',
@@ -598,15 +668,15 @@ export const LEVELS = [
     teleporters: [
       { a: [19.5, 10.5], b: [15.5, 1.5] }
     ],
-    hint: 'Warp from South to North Tower (a, c) for T, then warp back and escape through B!'
+    hint: 'Hold "c" to reach the Warp Pad, send Ghost #2 to North Tower "a", and Ghost #3 to "b"!'
   },
   {
     name: '14. Crosshatch',
-    runSeconds: 19,
+    runSeconds: 20,
     maxGhosts: 3,
     map: [
       '######################',
-      '#T..#..........#.....#',
+      '#T..#........b.#.....#',
       '#.#.#..##..##..#..#..#',
       '#...A..........#..#..#',
       '#.#.#..##..##..#.....#',
@@ -616,7 +686,7 @@ export const LEVELS = [
       '#.#.#..##..##..#..#..#',
       '#........P.....#..#..#',
       '#.#.#..##..##..#..#..#',
-      '#a..#.........b#...E.#',
+      '#...#.........a#...E.#',
       '######################'
     ],
     lasers: [
@@ -698,25 +768,25 @@ export const LEVELS = [
     teleporters: [
       { a: [20.5, 1.5], b: [17.5, 7.5] }
     ],
-    hint: '4-quadrant cross-complex: grab T in the North-West, then breach B & warp to the South-East!'
+    hint: 'Hold "c" (West Bridge) & "a" (Door A), cross North Hub to hold "b" (Door B), then warp to E!'
   },
   {
     name: '15. Ten Seconds Ago',
-    runSeconds: 18,
+    runSeconds: 21,
     maxGhosts: 3,
     map: [
       '######################',
-      '#P.....#......#E.#...#',
-      '#..##..#..##..#..##..#',
-      '#a.....#......#..##..#',
-      '#..#####..##..#......#',
-      '#b.....A..##..B......#',
-      '#..#####..##..#####..#',
-      '#c.....#..T...#......#',
+      '#P.....#.....b#E.#...#',
       '#..##..#..##..#..##..#',
       '#......#......#..##..#',
-      '#..##..#..##..#......#',
-      '#......#......#......#',
+      '#..#####..##..#......#',
+      '#......A..##..B......#',
+      '#..#####..##..#####..#',
+      '#......#..T...#......#',
+      '#..##..#..##..#..##..#',
+      '#......#......#..##..#',
+      '#..##..#..##..#.....c#',
+      '#a.....#......#......#',
       '######################'
     ],
     lasers: [
@@ -807,6 +877,6 @@ export const LEVELS = [
     teleporters: [
       { a: [12.5, 11.5], b: [19.5, 11.5] }
     ],
-    hint: 'Inward spiral finale: claim T from the core, warp/cross the East Wing, and escape at E!'
+    hint: 'Spiral relay: hold "a" -> enter Spiral to hold "b" -> warp from South Spiral to hold "c"!'
   }
-];
+];  

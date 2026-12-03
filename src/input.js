@@ -39,9 +39,9 @@ export function createInput() {
       .touch-joystick {
         position: fixed;
         left: 22px;
-        bottom: 84px;
-        width: 120px;
-        height: 120px;
+        bottom: 22px;
+        width: 116px;
+        height: 116px;
         border-radius: 50%;
         background: rgba(11, 18, 32, 0.55);
         border: 2px solid rgba(96, 165, 250, 0.45);
@@ -53,8 +53,8 @@ export function createInput() {
         justify-content: center;
       }
       .touch-joystick-knob {
-        width: 50px;
-        height: 50px;
+        width: 48px;
+        height: 48px;
         border-radius: 50%;
         background: radial-gradient(circle at 35% 35%, #7dd3fc, #2563eb);
         border: 2px solid rgba(255, 255, 255, 0.75);
@@ -65,15 +65,15 @@ export function createInput() {
       .touch-actions {
         position: fixed;
         right: 22px;
-        bottom: 84px;
+        bottom: 22px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 9px;
         pointer-events: none;
       }
       .touch-action-btn {
-        min-width: 104px;
-        padding: 11px 15px;
+        min-width: 100px;
+        padding: 10px 14px;
         border-radius: 999px;
         border: 2px solid rgba(148, 163, 184, 0.45);
         background: rgba(11, 18, 32, 0.72);
@@ -181,7 +181,7 @@ export function createInput() {
 
   window.addEventListener('touchstart', onFirstTouchStart, { passive: true });
 
-  const JOY_MAX_RADIUS = 42;
+  const JOY_MAX_RADIUS = 40;
   const JOY_DEADZONE = 6;
 
   function updateJoystickFromClient(clientX, clientY) {

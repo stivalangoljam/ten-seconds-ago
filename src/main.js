@@ -193,6 +193,7 @@ let playerNameLabel = null;
 let renderElapsedSec = 0;
 let totalGhostsUsed = 0;
 let totalTries = 0;
+let lastTutorialHint = '';
 
 let panPointerId = null;
 let lastPanX = 0;
@@ -285,6 +286,47 @@ const ui = createUI({
   }
 });
 
+function getLevel1TutorialHint() {
+  const ghostCount = recorder.getGhostCount();
+  const doorOpen = world && world.isChannelActive('a');
+
+  if (ghostCount === 0) {
+    if (doorOpen) {
+      return 'Step 2: Now press R (or tap Rewind) — your Ghost will hold this button for you!';
+    }
+    return 'Step 1: Walk onto the glowing orange button below, then press R (Rewind).';
+  }
+
+  if (player.x < 4.5) {
+    if (!doorOpen) {
+      return 'Step 3: Wait a moment for your Ghost to step on the button, then cross Door A!';
+    }
+    return 'Step 3: Door A is open! Walk right through the orange doorway.';
+  }
+
+  if (player.x < 11.0) {
+    return 'Step 4: Guard below! Stay above the wall — walls block red sight cones (ghosts distract guards!).';
+  }
+
+  if (player.x < 13.5) {
+    return 'Step 5: Pulsing Laser! Wait for the red beam to turn OFF (watch the amber flash), then cross.';
+  }
+
+  if (player.x < 17.5) {
+    return 'Step 6: Security Camera! Keep north of its amber cone (cameras ignore ghosts).';
+  }
+
+  if (player.x < 22.0) {
+    return 'Step 7: Step onto the glowing purple Warp Pad to teleport across the solid wall!';
+  }
+
+  if (!hasTreasure) {
+    return 'Step 8: Grab the spinning golden Treasure!';
+  }
+
+  return 'Final Step: Step into the glowing green Exit to complete the Tutorial!';
+}
+
 // Drag anywhere on the canvas to pan and inspect the map
 canvas.addEventListener('pointerdown', (e) => {
   if (!isStarted || heistWon || isPaused || isLevelSelectOpen) return;
@@ -374,6 +416,7 @@ function resetRun(countAsTry = true) {
   warpCooldownTicks = 0;
   isPaused = false;
   panPointerId = null;
+  lastTutorialHint = '';
 
   if (countAsTry) {
     totalTries += 1;
@@ -823,6 +866,14 @@ function render(frameDt) {
   }
 
   if (isStarted) {
+    if (currentLevelIndex === 0 && runState === 'playing') {
+      const nextHint = getLevel1TutorialHint();
+      if (nextHint !== lastTutorialHint) {
+        lastTutorialHint = nextHint;
+        ui.setHint(nextHint);
+      }
+    }
+
     for (const ghost of ghostEntities) {
       const projected = cameraCtrl.projectToScreen(
         ghost.x,
