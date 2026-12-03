@@ -34,6 +34,12 @@
       display: block;
       width: 100%;
       height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #game-canvas:active {
+      cursor: grabbing;
     }
 
     #labels-layer {
@@ -97,7 +103,14 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      min-width: 185px;
+      min-width: 190px;
+    }
+
+    .hud-level-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     #hud-level-name {
@@ -105,6 +118,25 @@
       font-weight: 700;
       color: #f8fafc;
       letter-spacing: 0.02em;
+    }
+
+    #hud-levels-btn {
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      background: rgba(30, 41, 59, 0.85);
+      color: #93c5fd;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    #hud-levels-btn:hover {
+      border-color: #93c5fd;
+      color: #ffffff;
     }
 
     #hud-ghosts {
@@ -248,6 +280,9 @@
       color: #93c5fd;
       font-size: 13px;
       white-space: nowrap;
+      max-width: calc(100vw - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     #hud-bottom {
@@ -263,6 +298,9 @@
       font-size: 13px;
       letter-spacing: 0.02em;
       white-space: nowrap;
+      max-width: calc(100vw - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     #pause-overlay {
@@ -276,6 +314,112 @@
       background: rgba(7, 11, 20, 0.72);
       backdrop-filter: blur(4px);
       pointer-events: auto;
+    }
+
+    #level-select-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(7, 11, 20, 0.82);
+      backdrop-filter: blur(5px);
+      pointer-events: auto;
+    }
+
+    .level-select-card {
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 24px;
+      border-radius: 16px;
+      background: rgba(13, 21, 38, 0.96);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .level-select-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .level-select-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #f8fafc;
+    }
+
+    .level-close-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.9);
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .level-close-btn:hover {
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .level-card-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.14s ease, transform 0.1s ease, background 0.14s ease;
+    }
+
+    .level-card-btn:hover:not(:disabled) {
+      border-color: #60a5fa;
+      background: rgba(30, 41, 59, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .level-card-btn.current {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .level-card-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .level-card-name {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .level-card-meta {
+      font-size: 12px;
+      color: #94a3b8;
     }
 
     .pause-actions {
@@ -302,6 +446,12 @@
     .secondary-btn:hover {
       border-color: #60a5fa;
       filter: brightness(1.1);
+    }
+
+    .title-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     #title-screen,
@@ -444,7 +594,10 @@
 
   <div id="hud" class="hidden">
     <div id="hud-top-left">
-      <div id="hud-level-name">Level 1</div>
+      <div class="hud-level-row">
+        <div id="hud-level-name">Level 1</div>
+        <button id="hud-levels-btn" type="button">Levels</button>
+      </div>
       <div id="hud-ghosts">Ghosts: 0/3</div>
       <div id="hud-treasure">Treasure: no</div>
     </div>
@@ -460,7 +613,7 @@
       <button id="next-level-btn" class="hidden" type="button">Next level</button>
     </div>
     <div id="hud-hint" class="hidden"></div>
-    <div id="hud-bottom">WASD / Arrows: Move • R: Rewind • X: Retry • T: Restart • P: Pause • F3: Debug</div>
+    <div id="hud-bottom">WASD / Arrows: Move • Drag: Look around • C: Center • R: Rewind • X: Retry • T: Restart • P: Pause</div>
   </div>
 
   <div id="pause-overlay" class="hidden">
@@ -469,9 +622,20 @@
       <p id="pause-level-name" class="pause-level-subtitle"></p>
       <div class="pause-actions">
         <button id="resume-btn" class="primary-btn" type="button">Resume</button>
+        <button id="pause-levels-btn" class="secondary-btn" type="button">Level Select</button>
         <button id="pause-retry-btn" class="secondary-btn" type="button">Retry Run (X)</button>
         <button id="pause-restart-btn" class="secondary-btn" type="button">Restart Level (T)</button>
       </div>
+    </div>
+  </div>
+
+  <div id="level-select-overlay" class="hidden">
+    <div class="level-select-card">
+      <div class="level-select-header">
+        <h2 class="level-select-title">Select Level</h2>
+        <button id="level-select-close-btn" class="level-close-btn" type="button">Close</button>
+      </div>
+      <div id="level-select-grid" class="level-grid"></div>
     </div>
   </div>
 
@@ -493,7 +657,10 @@
       <span class="field-label">Hood &amp; scarf color</span>
       <div id="swatch-row" class="swatch-row"></div>
 
-      <button id="start-btn" class="primary-btn" type="button">Start</button>
+      <div class="title-actions">
+        <button id="start-btn" class="primary-btn" type="button">Start</button>
+        <button id="title-levels-btn" class="secondary-btn" type="button">Level Select</button>
+      </div>
     </div>
   </div>
 

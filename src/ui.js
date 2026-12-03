@@ -1,9 +1,13 @@
 // src/ui.js
 import {
+  DEFAULT_MAX_GHOSTS,
   DEFAULT_PLAYER_NAME,
+  DEFAULT_RUN_SECONDS,
   HOOD_SWATCHES,
   MAX_NAME_LENGTH,
-  STORAGE_KEY
+  PROGRESS_STORAGE_KEY,
+  STORAGE_KEY,
+  UNLOCK_ALL_LEVELS
 } from './config.js';
 
 export function sanitizeName(raw) {
@@ -50,17 +54,43 @@ export function saveProfile(name, color) {
   }
 }
 
+export function loadHighestUnlockedLevel() {
+  try {
+    const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveHighestUnlockedLevel(levelIndex) {
+  try {
+    const prev = loadHighestUnlockedLevel();
+    if (levelIndex > prev) {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, String(levelIndex));
+    }
+  } catch {
+    // Ignore storage errors when localStorage is unavailable or blocked.
+  }
+}
+
 export function createUI({
+  levels = [],
   onStart,
+  onSelectLevel,
   onPreviewColor,
   onTogglePause,
   onResume,
   onPauseRetry,
-  onPauseRestart
+  onPauseRestart,
+  onOpenLevelSelect,
+  onCloseLevelSelect
 }) {
   const titleScreen = document.getElementById('title-screen');
   const hud = document.getElementById('hud');
   const hudLevelName = document.getElementById('hud-level-name');
+  const hudLevelsBtn = document.getElementById('hud-levels-btn');
   const hudGhosts = document.getElementById('hud-ghosts');
   const hudTreasure = document.getElementById('hud-treasure');
   const hudTimer = document.getElementById('hud-top-center');
@@ -68,8 +98,12 @@ export function createUI({
   const pauseOverlay = document.getElementById('pause-overlay');
   const pauseLevelName = document.getElementById('pause-level-name');
   const resumeBtn = document.getElementById('resume-btn');
+  const pauseLevelsBtn = document.getElementById('pause-levels-btn');
   const pauseRetryBtn = document.getElementById('pause-retry-btn');
   const pauseRestartBtn = document.getElementById('pause-restart-btn');
+  const levelSelectOverlay = document.getElementById('level-select-overlay');
+  const levelSelectGrid = document.getElementById('level-select-grid');
+  const levelSelectCloseBtn = document.getElementById('level-select-close-btn');
   const hudMessage = document.getElementById('hud-message');
   const hudMessageText = document.getElementById('hud-message-text');
   const nextLevelBtn = document.getElementById('next-level-btn');
@@ -81,6 +115,7 @@ export function createUI({
   const nameInput = document.getElementById('thief-name-input');
   const swatchRow = document.getElementById('swatch-row');
   const startBtn = document.getElementById('start-btn');
+  const titleLevelsBtn = document.getElementById('title-levels-btn');
   const labelsLayer = document.getElementById('labels-layer');
   const heistWinScreen = document.getElementById('heist-win-screen');
   const heistWinSummary = document.getElementById('heist-win-summary');
@@ -120,19 +155,106 @@ export function createUI({
   }
   renderSwatchSelection();
 
-  function handleStart() {
+  function commitProfileAndRevealHud() {
     const finalName = sanitizeName(nameInput.value);
     nameInput.value = finalName;
     saveProfile(finalName, selectedColor);
     titleScreen.classList.add('hidden');
     hud.classList.remove('hidden');
-    onStart({ name: finalName, color: selectedColor });
+    return { name: finalName, color: selectedColor };
+  }
+
+  function handleStart() {
+    const committed = commitProfileAndRevealHud();
+    onStart(committed);
   }
 
   startBtn.addEventListener('click', handleStart);
   nameInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       handleStart();
+    }
+  });
+
+  function renderLevelSelectGrid(currentLevelIndex, highestUnlockedIndex) {
+    while (levelSelectGrid.firstChild) {
+      levelSelectGrid.removeChild(levelSelectGrid.firstChild);
+    }
+
+    for (let i = 0; i < levels.length; i += 1) {
+      const lvl = levels[i];
+      const unlocked = UNLOCK_ALL_LEVELS || i <= highestUnlockedIndex;
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'level-card-btn';
+      if (i === currentLevelIndex) {
+        card.classList.add('current');
+      }
+      card.disabled = !unlocked;
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'level-card-name';
+      nameEl.textContent = unlocked ? lvl.name : `${lvl.name} (Locked)`;
+
+      const secs = lvl.runSeconds || DEFAULT_RUN_SECONDS;
+      const ghosts =
+        typeof lvl.maxGhosts === 'number' ? lvl.maxGhosts : DEFAULT_MAX_GHOSTS;
+      const metaEl = document.createElement('div');
+      metaEl.className = 'level-card-meta';
+      metaEl.textContent = `${secs}s • ${ghosts} ${ghosts === 1 ? 'ghost' : 'ghosts'}`;
+
+      card.appendChild(nameEl);
+      card.appendChild(metaEl);
+
+      card.addEventListener('click', () => {
+        if (!unlocked) return;
+        const committed = commitProfileAndRevealHud();
+        hideLevelSelect();
+        if (onSelectLevel) {
+          onSelectLevel(i, committed);
+        }
+      });
+
+      levelSelectGrid.appendChild(card);
+    }
+  }
+
+  function showLevelSelect(currentLevelIndex, highestUnlockedIndex) {
+    renderLevelSelectGrid(currentLevelIndex, highestUnlockedIndex);
+    levelSelectOverlay.classList.remove('hidden');
+  }
+
+  function hideLevelSelect() {
+    levelSelectOverlay.classList.add('hidden');
+  }
+
+  titleLevelsBtn.addEventListener('click', () => {
+    titleLevelsBtn.blur();
+    if (onOpenLevelSelect) {
+      onOpenLevelSelect();
+    }
+  });
+
+  hudLevelsBtn.addEventListener('click', () => {
+    hudLevelsBtn.blur();
+    if (onOpenLevelSelect) {
+      onOpenLevelSelect();
+    }
+  });
+
+  pauseLevelsBtn.addEventListener('click', () => {
+    pauseLevelsBtn.blur();
+    if (onOpenLevelSelect) {
+      onOpenLevelSelect();
+    }
+  });
+
+  levelSelectCloseBtn.addEventListener('click', () => {
+    levelSelectCloseBtn.blur();
+    hideLevelSelect();
+    if (onCloseLevelSelect) {
+      onCloseLevelSelect();
     }
   });
 
@@ -299,6 +421,8 @@ export function createUI({
 
   return {
     getInitialProfile: () => ({ ...profile }),
+    showLevelSelect,
+    hideLevelSelect,
     setLevelName,
     setGhosts,
     setTreasure,

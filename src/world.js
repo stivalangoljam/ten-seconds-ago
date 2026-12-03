@@ -17,7 +17,10 @@ import {
   TREASURE_COLOR,
   WALL_COLOR,
   WALL_HEIGHT,
-  WALL_TOP_COLOR
+  WALL_TOP_COLOR,
+  WARP_COLOR,
+  WARP_CORE_COLOR,
+  WARP_TRIGGER_RADIUS
 } from './config.js';
 
 const NON_DOOR_UPPER = new Set(['P', 'E', 'T']);
@@ -69,6 +72,8 @@ export function createWorld(scene, levelData) {
   const buttons = [];
   const doors = [];
   const lasers = [];
+  const teleporters = [];
+  const warpVisualRings = [];
   const doorOpenState = {};
 
   const geometries = [];
@@ -432,6 +437,9 @@ export function createWorld(scene, levelData) {
     const [fromX, fromZ] = laserDef.from;
     const [toX, toZ] = laserDef.to;
     const disabledBy = laserDef.disabledBy || null;
+    const cycleTicks = laserDef.cycleTicks || 0;
+    const onTicks = laserDef.onTicks || 0;
+    const phaseTicks = laserDef.phaseTicks || 0;
 
     if (disabledBy && !(disabledBy in doorOpenState)) {
       doorOpenState[disabledBy] = false;
@@ -517,12 +525,69 @@ export function createWorld(scene, levelData) {
       toX,
       toZ,
       disabledBy,
+      cycleTicks,
+      onTicks,
+      phaseTicks,
       active: true,
+      warning: false,
       beamGroup,
       emitterMat,
       glowMat,
       floorStripMat
     });
+  }
+
+  // Build paired warp pads (teleporters)
+  const warpDiscGeo = trackGeo(new THREE.CircleGeometry(0.38, 24));
+  const warpOuterRingGeo = trackGeo(new THREE.RingGeometry(0.32, 0.42, 24));
+  const warpFloatRingGeo = trackGeo(new THREE.TorusGeometry(0.28, 0.03, 10, 24));
+
+  for (const tp of levelData.teleporters || []) {
+    const [ax, az] = tp.a;
+    const [bx, bz] = tp.b;
+
+    for (const [px, pz] of [[ax, az], [bx, bz]]) {
+      const discMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          color: WARP_COLOR,
+          transparent: true,
+          opacity: 0.35
+        })
+      );
+      const disc = new THREE.Mesh(warpDiscGeo, discMat);
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.set(px, 0.011, pz);
+      group.add(disc);
+
+      const outerMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          color: WARP_CORE_COLOR,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.9
+        })
+      );
+      const outer = new THREE.Mesh(warpOuterRingGeo, outerMat);
+      outer.rotation.x = -Math.PI / 2;
+      outer.position.set(px, 0.016, pz);
+      group.add(outer);
+
+      const floatMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: WARP_CORE_COLOR,
+          emissive: WARP_COLOR,
+          emissiveIntensity: 1.35,
+          roughness: 0.2
+        })
+      );
+      const floatRing = new THREE.Mesh(warpFloatRingGeo, floatMat);
+      floatRing.rotation.x = Math.PI / 2;
+      floatRing.position.set(px, 0.22, pz);
+      group.add(floatRing);
+      warpVisualRings.push(floatRing);
+    }
+
+    teleporters.push({ ax, az, bx, bz });
   }
 
   function positionDoorLeaves(door) {
@@ -550,6 +615,10 @@ export function createWorld(scene, levelData) {
       return !doorOpenState[id];
     }
     return false;
+  }
+
+  function isChannelActive(id) {
+    return Boolean(doorOpenState[id]);
   }
 
   function hasLineOfSight(x0, z0, x1, z1) {
@@ -702,7 +771,7 @@ export function createWorld(scene, levelData) {
     }
   }
 
-  function updateButtonsAndDoors(player, ghosts) {
+  function updateButtonsAndDoors(player, ghosts, simTick = 0) {
     for (const key of Object.keys(doorOpenState)) {
       doorOpenState[key] = false;
     }
@@ -736,9 +805,20 @@ export function createWorld(scene, levelData) {
     let laserDisabledNow = false;
     for (const laser of lasers) {
       const wasActive = laser.active;
-      const nowActive = !(laser.disabledBy && doorOpenState[laser.disabledBy]);
+      let nowActive = true;
+      let nowWarning = false;
+
+      if (laser.disabledBy && doorOpenState[laser.disabledBy]) {
+        nowActive = false;
+      } else if (laser.cycleTicks > 0) {
+        const cyclePos = (simTick + laser.phaseTicks) % laser.cycleTicks;
+        nowActive = cyclePos < laser.onTicks;
+        nowWarning = !nowActive && cyclePos >= laser.cycleTicks - 24;
+      }
+
       laser.active = nowActive;
-      if (wasActive && !nowActive) {
+      laser.warning = nowWarning;
+      if (wasActive && !nowActive && laser.disabledBy && doorOpenState[laser.disabledBy]) {
         laserDisabledNow = true;
       }
     }
@@ -767,6 +847,18 @@ export function createWorld(scene, levelData) {
     return false;
   }
 
+  function checkTeleporter(player) {
+    for (const tp of teleporters) {
+      if (Math.hypot(player.x - tp.ax, player.z - tp.az) <= WARP_TRIGGER_RADIUS) {
+        return { x: tp.bx, z: tp.bz };
+      }
+      if (Math.hypot(player.x - tp.bx, player.z - tp.bz) <= WARP_TRIGGER_RADIUS) {
+        return { x: tp.ax, z: tp.az };
+      }
+    }
+    return null;
+  }
+
   function resetDynamicState() {
     for (const key of Object.keys(doorOpenState)) {
       doorOpenState[key] = false;
@@ -782,9 +874,14 @@ export function createWorld(scene, levelData) {
       positionDoorLeaves(door);
     }
     for (const laser of lasers) {
-      laser.active = true;
-      laser.beamGroup.visible = true;
-      laser.emitterMat.emissiveIntensity = 1.2;
+      const startActive =
+        laser.cycleTicks > 0
+          ? (laser.phaseTicks % laser.cycleTicks) < laser.onTicks
+          : true;
+      laser.active = startActive;
+      laser.warning = false;
+      laser.beamGroup.visible = startActive;
+      laser.emitterMat.emissiveIntensity = startActive ? 1.2 : 0.2;
     }
   }
 
@@ -807,6 +904,13 @@ export function createWorld(scene, levelData) {
       exitRingMesh.scale.set(pulse, pulse, 1);
     }
 
+    for (let i = 0; i < warpVisualRings.length; i += 1) {
+      const ring = warpVisualRings[i];
+      ring.position.y = 0.22 + Math.sin(elapsedSec * 4 + i) * 0.07;
+      const s = 0.92 + Math.sin(elapsedSec * 5 + i) * 0.1;
+      ring.scale.set(s, s, 1);
+    }
+
     for (const btn of buttons) {
       btn.padMesh.position.y = btn.isPressed ? 0.025 : 0.055;
       btn.padMat.emissiveIntensity = btn.isPressed ? 1.85 : 0.35;
@@ -821,13 +925,22 @@ export function createWorld(scene, levelData) {
     }
 
     const laserPulse = 0.45 + Math.sin(elapsedSec * 12) * 0.12;
+    const warnPulse = 0.7 + Math.sin(elapsedSec * 28) * 0.7;
     for (const laser of lasers) {
       laser.beamGroup.visible = laser.active;
       if (laser.active) {
         laser.glowMat.opacity = laserPulse;
         laser.floorStripMat.opacity = laserPulse * 0.65;
+        laser.emitterMat.color.setHex(LASER_COLOR);
+        laser.emitterMat.emissive.setHex(LASER_COLOR);
         laser.emitterMat.emissiveIntensity = 1.2;
+      } else if (laser.warning) {
+        laser.emitterMat.color.setHex(0xfbbf24);
+        laser.emitterMat.emissive.setHex(0xfbbf24);
+        laser.emitterMat.emissiveIntensity = Math.max(0.2, warnPulse);
       } else {
+        laser.emitterMat.color.setHex(LASER_COLOR);
+        laser.emitterMat.emissive.setHex(LASER_COLOR);
         laser.emitterMat.emissiveIntensity = 0.15;
       }
     }
@@ -852,11 +965,13 @@ export function createWorld(scene, levelData) {
     centerX,
     centerZ,
     isSolidCell,
+    isChannelActive,
     hasLineOfSight,
     castRay,
     resolvePlayerMovement,
     updateButtonsAndDoors,
     checkPlayerHitByLaser,
+    checkTeleporter,
     resetDynamicState,
     setTreasureCollected,
     updateVisuals,

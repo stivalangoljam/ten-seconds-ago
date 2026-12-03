@@ -1,8 +1,10 @@
 // src/entities.js
 import * as THREE from 'three';
 import {
+  CAMERA_VISION_COLOR,
   FIXED_DT,
   GHOST_TRAIL_MAX_POINTS,
+  GHOST_TRAIL_TELEPORT_BREAK,
   GUARD_COLOR,
   GUARD_DEFAULT_FOV_DEG,
   GUARD_DEFAULT_RANGE,
@@ -231,8 +233,14 @@ function createGhostTrail() {
 
   function pushPoint(x, z) {
     const last = history[history.length - 1];
-    if (last && Math.hypot(x - last.x, z - last.z) < 0.04) {
-      return;
+    if (last) {
+      const d = Math.hypot(x - last.x, z - last.z);
+      if (d < 0.04) {
+        return;
+      }
+      if (d > GHOST_TRAIL_TELEPORT_BREAK) {
+        clear();
+      }
     }
     history.push({ x, z });
     if (history.length > maxPoints) {
@@ -331,7 +339,7 @@ export function createGhost(name, labelEl) {
   };
 }
 
-function createVisionConeMesh(fovDeg, range) {
+function createVisionConeMesh(fovDeg, range, colorHex = GUARD_VISION_COLOR) {
   const segments = VISION_RAY_SEGMENTS;
   const halfFov = ((fovDeg * 0.5) * Math.PI) / 180;
 
@@ -367,7 +375,7 @@ function createVisionConeMesh(fovDeg, range) {
   coneGeo.setIndex(indices);
 
   const coneMat = new THREE.MeshBasicMaterial({
-    color: GUARD_VISION_COLOR,
+    color: colorHex,
     transparent: true,
     opacity: 0.28,
     side: THREE.DoubleSide,
@@ -384,7 +392,7 @@ function createVisionConeMesh(fovDeg, range) {
   const outlinePosAttr = new THREE.BufferAttribute(outlinePositions, 3);
   outlineGeo.setAttribute('position', outlinePosAttr);
   const outlineMat = new THREE.LineBasicMaterial({
-    color: GUARD_VISION_COLOR,
+    color: colorHex,
     transparent: true,
     opacity: 0.65
   });
@@ -395,10 +403,10 @@ function createVisionConeMesh(fovDeg, range) {
   const container = new THREE.Group();
   container.add(coneMesh, outline);
 
-  function updateFromRaycast(guardX, guardZ, guardRot, castRay) {
+  function updateFromRaycast(originX, originZ, originRot, castRay) {
     for (let i = 0; i <= segments; i += 1) {
       const localAngle = -halfFov + (i / segments) * (halfFov * 2);
-      const hitDist = castRay(guardX, guardZ, guardRot + localAngle, range);
+      const hitDist = castRay(originX, originZ, originRot + localAngle, range);
       const vx = Math.sin(localAngle) * hitDist;
       const vz = Math.cos(localAngle) * hitDist;
       conePosAttr.setXYZ(i + 1, vx, 0, vz);
@@ -426,7 +434,7 @@ export function createGuard(guardDef, alertLabelEl = null) {
   const cosHalfFov = Math.cos(((fovDeg * 0.5) * Math.PI) / 180);
 
   const humanoid = createHumanoid(GUARD_COLOR, { isGuard: true });
-  const visionCone = createVisionConeMesh(fovDeg, range);
+  const visionCone = createVisionConeMesh(fovDeg, range, GUARD_VISION_COLOR);
   humanoid.group.add(visionCone.container);
 
   const guard = {
@@ -577,4 +585,126 @@ export function createGuard(guardDef, alertLabelEl = null) {
 
   guard.reset();
   return guard;
+}
+
+export function createSecurityCamera(camDef) {
+  const [x, z] = camDef.pos;
+  const baseAngleRad = ((camDef.baseAngleDeg || 0) * Math.PI) / 180;
+  const halfSweepRad = (((camDef.sweepDeg || 60) * 0.5) * Math.PI) / 180;
+  const angularSpeedRad = ((camDef.speedDeg || 50) * Math.PI) / 180;
+  const fovDeg = typeof camDef.fovDeg === 'number' ? camDef.fovDeg : 48;
+  const range = typeof camDef.range === 'number' ? camDef.range : 5.0;
+  const cosHalfFov = Math.cos(((fovDeg * 0.5) * Math.PI) / 180);
+  const disabledBy = camDef.disabledBy || null;
+
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+
+  const postMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.6,
+    metalness: 0.5
+  });
+  const headMat = new THREE.MeshStandardMaterial({
+    color: 0x475569,
+    roughness: 0.4,
+    metalness: 0.6
+  });
+  const lensMat = new THREE.MeshStandardMaterial({
+    color: CAMERA_VISION_COLOR,
+    emissive: CAMERA_VISION_COLOR,
+    emissiveIntensity: 1.3
+  });
+
+  const postGeo = new THREE.CylinderGeometry(0.06, 0.08, 1.25, 10);
+  const post = new THREE.Mesh(postGeo, postMat);
+  post.position.y = 0.625;
+  post.castShadow = true;
+  group.add(post);
+
+  const headPivot = new THREE.Group();
+  headPivot.position.y = 1.25;
+  group.add(headPivot);
+
+  const bodyGeo = new THREE.BoxGeometry(0.18, 0.14, 0.28);
+  const body = new THREE.Mesh(bodyGeo, headMat);
+  body.position.z = 0.08;
+  body.castShadow = true;
+
+  const lensGeo = new THREE.SphereGeometry(0.055, 10, 8);
+  const lens = new THREE.Mesh(lensGeo, lensMat);
+  lens.position.set(0, -0.01, 0.22);
+
+  headPivot.add(body, lens);
+
+  const visionCone = createVisionConeMesh(fovDeg, range, CAMERA_VISION_COLOR);
+  const conePivot = new THREE.Group();
+  conePivot.add(visionCone.container);
+  group.add(conePivot);
+
+  const cam = {
+    x,
+    z,
+    rot: baseAngleRad,
+    range,
+    cosHalfFov,
+    disabledBy,
+    active: true,
+    group,
+    reset() {
+      this.rot = baseAngleRad;
+      this.active = true;
+      this.syncMesh();
+    },
+    updateAtTick(simTick, isDisabled) {
+      this.active = !isDisabled;
+      if (this.active) {
+        this.rot =
+          baseAngleRad +
+          Math.sin(simTick * FIXED_DT * angularSpeedRad) * halfSweepRad;
+      }
+    },
+    canSeePoint(px, pz, hasLineOfSight) {
+      if (!this.active) return false;
+      const dx = px - this.x;
+      const dz = pz - this.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist > this.range) return false;
+      if (dist < 1e-5) return true;
+
+      const fx = Math.sin(this.rot);
+      const fz = Math.cos(this.rot);
+      const dot = (dx * fx + dz * fz) / dist;
+
+      if (dot < this.cosHalfFov) return false;
+      return hasLineOfSight(this.x, this.z, px, pz);
+    },
+    updateVisionGeometry(castRay) {
+      visionCone.container.visible = this.active;
+      if (this.active) {
+        visionCone.updateFromRaycast(this.x, this.z, this.rot, castRay);
+      }
+    },
+    syncMesh() {
+      headPivot.rotation.y = this.rot;
+      conePivot.rotation.y = this.rot;
+      lensMat.emissiveIntensity = this.active ? 1.3 : 0.15;
+    },
+    dispose() {
+      const geometries = new Set();
+      const materials = new Set();
+      group.traverse((child) => {
+        if (child.isMesh || child.isLine) {
+          if (child.geometry) geometries.add(child.geometry);
+          if (child.material) materials.add(child.material);
+        }
+      });
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+    }
+  };
+
+  cam.reset();
+  return cam;
 }

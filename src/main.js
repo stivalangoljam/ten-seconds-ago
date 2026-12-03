@@ -29,12 +29,22 @@ import {
   PLAYER_SPEED,
   SCENE_BG_COLOR,
   TICK_RATE,
-  TREASURE_PICKUP_RADIUS
+  TREASURE_PICKUP_RADIUS,
+  WARP_COOLDOWN_TICKS
 } from './config.js';
 import { createInput } from './input.js';
 import { createCamera } from './camera.js';
-import { createGhost, createGuard, createPlayer } from './entities.js';
-import { createUI } from './ui.js';
+import {
+  createGhost,
+  createGuard,
+  createPlayer,
+  createSecurityCamera
+} from './entities.js';
+import {
+  createUI,
+  loadHighestUnlockedLevel,
+  saveHighestUnlockedLevel
+} from './ui.js';
 import { LEVELS } from './levels.js';
 import { createWorld } from './world.js';
 import { createRecorder } from './recorder.js';
@@ -74,11 +84,11 @@ const dirLight = new THREE.DirectionalLight(
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.set(2048, 2048);
 dirLight.shadow.camera.near = 1;
-dirLight.shadow.camera.far = 45;
-dirLight.shadow.camera.left = -10;
-dirLight.shadow.camera.right = 10;
-dirLight.shadow.camera.top = 10;
-dirLight.shadow.camera.bottom = -10;
+dirLight.shadow.camera.far = 60;
+dirLight.shadow.camera.left = -15;
+dirLight.shadow.camera.right = 15;
+dirLight.shadow.camera.top = 15;
+dirLight.shadow.camera.bottom = -15;
 dirLight.shadow.bias = -0.0003;
 dirLight.shadow.normalBias = 0.02;
 scene.add(dirLight);
@@ -156,19 +166,27 @@ function playCaughtSound() {
   playTone(320, 170, 0.22, 'square', 0.07);
 }
 
+function playWarpSound() {
+  playTone(320, 960, 0.16, 'sine', 0.08);
+}
+
 const input = createInput();
 const recorder = createRecorder();
 
 let isStarted = false;
 let isPaused = false;
+let isLevelSelectOpen = false;
+let wasPausedBeforeLevelSelect = false;
 let heistWon = false;
 let currentLevelIndex = 0;
+let highestUnlockedLevel = loadHighestUnlockedLevel();
 let currentLevelData = LEVELS[0];
 let simTick = 0;
 let maxRunTicks = DEFAULT_RUN_SECONDS * TICK_RATE;
 let maxGhosts = DEFAULT_MAX_GHOSTS;
 let runState = 'playing';
 let hasTreasure = false;
+let warpCooldownTicks = 0;
 let world = null;
 let playerName = DEFAULT_PLAYER_NAME;
 let playerNameLabel = null;
@@ -176,37 +194,81 @@ let renderElapsedSec = 0;
 let totalGhostsUsed = 0;
 let totalTries = 0;
 
+let panPointerId = null;
+let lastPanX = 0;
+let lastPanY = 0;
+
 const ghostEntities = [];
 const guardEntities = [];
+const cameraEntities = [];
 
 const player = createPlayer('#ef4444');
 scene.add(player.humanoid.group);
+
+function applyProfileToPlayer(name, color) {
+  playerName = name;
+  player.humanoid.setAccentColor(color);
+  if (playerNameLabel) {
+    ui.removeNameLabel(playerNameLabel);
+  }
+  playerNameLabel = ui.createNameLabel(name, color, false);
+}
 
 function setPaused(paused) {
   if (!isStarted || heistWon) return;
   if (paused && runState !== 'playing') return;
   isPaused = paused;
+  panPointerId = null;
   ui.setPauseVisible(isPaused);
 }
 
 function togglePause() {
+  if (isLevelSelectOpen) return;
   setPaused(!isPaused);
 }
 
 const ui = createUI({
+  levels: LEVELS,
   onPreviewColor: (color) => {
     player.humanoid.setAccentColor(color);
   },
   onStart: ({ name, color }) => {
     ensureAudio();
-    playerName = name;
-    player.humanoid.setAccentColor(color);
-    if (playerNameLabel) {
-      ui.removeNameLabel(playerNameLabel);
-    }
-    playerNameLabel = ui.createNameLabel(name, color, false);
+    applyProfileToPlayer(name, color);
     isStarted = true;
     startNewHeist();
+  },
+  onSelectLevel: (levelIndex, { name, color }) => {
+    ensureAudio();
+    isLevelSelectOpen = false;
+    wasPausedBeforeLevelSelect = false;
+    heistWon = false;
+    isPaused = false;
+    ui.hideHeistWin();
+    if (!isStarted) {
+      totalGhostsUsed = 0;
+      totalTries = 0;
+    }
+    applyProfileToPlayer(name, color);
+    isStarted = true;
+    loadLevel(levelIndex, true);
+  },
+  onOpenLevelSelect: () => {
+    if (isLevelSelectOpen) return;
+    isLevelSelectOpen = true;
+    wasPausedBeforeLevelSelect = isPaused;
+    if (isStarted && !heistWon && runState === 'playing') {
+      isPaused = true;
+    }
+    panPointerId = null;
+    ui.showLevelSelect(currentLevelIndex, highestUnlockedLevel);
+  },
+  onCloseLevelSelect: () => {
+    isLevelSelectOpen = false;
+    if (isStarted && !wasPausedBeforeLevelSelect) {
+      isPaused = false;
+      ui.setPauseVisible(false);
+    }
   },
   onTogglePause: togglePause,
   onResume: () => setPaused(false),
@@ -221,6 +283,46 @@ const ui = createUI({
     resetRun(true);
     cameraCtrl.snapTo(player.x, player.z);
   }
+});
+
+// Drag anywhere on the canvas to pan and inspect the map
+canvas.addEventListener('pointerdown', (e) => {
+  if (!isStarted || heistWon || isPaused || isLevelSelectOpen) return;
+  if (panPointerId !== null) return;
+  panPointerId = e.pointerId;
+  lastPanX = e.clientX;
+  lastPanY = e.clientY;
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    // Ignore pointer capture errors on synthetic events.
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== panPointerId) return;
+  const dx = e.clientX - lastPanX;
+  const dy = e.clientY - lastPanY;
+  lastPanX = e.clientX;
+  lastPanY = e.clientY;
+  cameraCtrl.panByScreenDelta(dx, dy, player.x, player.z, window.innerHeight);
+});
+
+function endCanvasPan(e) {
+  if (e.pointerId === panPointerId) {
+    panPointerId = null;
+  }
+}
+
+canvas.addEventListener('pointerup', endCanvasPan);
+canvas.addEventListener('pointercancel', endCanvasPan);
+canvas.addEventListener('dblclick', () => {
+  if (isStarted && !heistWon && !isLevelSelectOpen) {
+    cameraCtrl.clearPan();
+  }
+});
+window.addEventListener('blur', () => {
+  panPointerId = null;
 });
 
 function clearGhostEntities() {
@@ -244,6 +346,14 @@ function clearGuardEntities() {
   guardEntities.length = 0;
 }
 
+function clearCameraEntities() {
+  for (const cam of cameraEntities) {
+    scene.remove(cam.group);
+    cam.dispose();
+  }
+  cameraEntities.length = 0;
+}
+
 function stopAllAnimations() {
   player.isMoving = false;
   player.walkPhase = 0;
@@ -261,7 +371,9 @@ function resetRun(countAsTry = true) {
   simTick = 0;
   runState = 'playing';
   hasTreasure = false;
+  warpCooldownTicks = 0;
   isPaused = false;
+  panPointerId = null;
 
   if (countAsTry) {
     totalTries += 1;
@@ -275,6 +387,7 @@ function resetRun(countAsTry = true) {
   player.walkPhase = 0;
   player.isMoving = false;
   player.syncMesh();
+  cameraCtrl.clearPan();
 
   for (let i = 0; i < ghostEntities.length; i += 1) {
     const ghost = ghostEntities[i];
@@ -302,8 +415,12 @@ function resetRun(countAsTry = true) {
     }
   }
 
+  for (const cam of cameraEntities) {
+    cam.reset();
+  }
+
   world.resetDynamicState();
-  world.updateButtonsAndDoors(player, ghostEntities);
+  world.updateButtonsAndDoors(player, ghostEntities, simTick);
   world.setTreasureCollected(false);
 
   ui.setTreasure(false);
@@ -317,6 +434,7 @@ function resetRun(countAsTry = true) {
 function loadLevel(levelIndex, countAsTry = true) {
   clearGhostEntities();
   clearGuardEntities();
+  clearCameraEntities();
   recorder.clearGhosts();
 
   if (world) {
@@ -333,6 +451,7 @@ function loadLevel(levelIndex, countAsTry = true) {
       : DEFAULT_MAX_GHOSTS;
 
   world = createWorld(scene, currentLevelData);
+  cameraCtrl.setBounds(0, world.cols, 0, world.rows);
 
   for (const guardDef of currentLevelData.guards || []) {
     const alertLabelEl = ui.createNameLabel('?', null, false);
@@ -340,6 +459,12 @@ function loadLevel(levelIndex, countAsTry = true) {
     const guard = createGuard(guardDef, alertLabelEl);
     scene.add(guard.humanoid.group);
     guardEntities.push(guard);
+  }
+
+  for (const camDef of currentLevelData.cameras || []) {
+    const cam = createSecurityCamera(camDef);
+    scene.add(cam.group);
+    cameraEntities.push(cam);
   }
 
   const shadowExtent = Math.max(world.cols, world.rows) * 0.65 + 2;
@@ -394,9 +519,26 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (isLevelSelectOpen && e.code === 'Escape') {
+    e.preventDefault();
+    ui.hideLevelSelect();
+    isLevelSelectOpen = false;
+    if (isStarted && !wasPausedBeforeLevelSelect) {
+      isPaused = false;
+      ui.setPauseVisible(false);
+    }
+    return;
+  }
+
+  if (isStarted && !heistWon && !isLevelSelectOpen && e.code === 'KeyC' && !e.repeat) {
+    cameraCtrl.clearPan();
+    return;
+  }
+
   if (
     isStarted &&
     !heistWon &&
+    !isLevelSelectOpen &&
     (e.code === 'KeyP' || e.code === 'Escape') &&
     !e.repeat
   ) {
@@ -409,6 +551,7 @@ window.addEventListener('keydown', (e) => {
     isStarted &&
     !heistWon &&
     !isPaused &&
+    !isLevelSelectOpen &&
     runState === 'won' &&
     (e.code === 'Enter' || e.code === 'Space') &&
     currentLevelIndex + 1 < LEVELS.length
@@ -436,7 +579,7 @@ function tick() {
     restartPressed
   } = input.getState();
 
-  if (heistWon || isPaused) {
+  if (heistWon || isPaused || isLevelSelectOpen) {
     return;
   }
 
@@ -489,10 +632,15 @@ function tick() {
     }
   }
 
-  const preEvents = world.updateButtonsAndDoors(player, ghostEntities);
+  const preEvents = world.updateButtonsAndDoors(player, ghostEntities, simTick);
 
   for (const guard of guardEntities) {
     guard.stepTick(ghostEntities, world.hasLineOfSight);
+  }
+
+  for (const cam of cameraEntities) {
+    const disabled = cam.disabledBy ? world.isChannelActive(cam.disabledBy) : false;
+    cam.updateAtTick(simTick, disabled);
   }
 
   const moving = moveX !== 0 || moveZ !== 0;
@@ -508,7 +656,20 @@ function tick() {
     player.walkPhase = 0;
   }
 
-  const postEvents = world.updateButtonsAndDoors(player, ghostEntities);
+  if (warpCooldownTicks > 0) {
+    warpCooldownTicks -= 1;
+  } else {
+    const warpDest = world.checkTeleporter(player);
+    if (warpDest) {
+      player.x = warpDest.x;
+      player.z = warpDest.z;
+      warpCooldownTicks = WARP_COOLDOWN_TICKS;
+      cameraCtrl.clearPan();
+      playWarpSound();
+    }
+  }
+
+  const postEvents = world.updateButtonsAndDoors(player, ghostEntities, simTick);
   if (preEvents.buttonPressedNow || postEvents.buttonPressedNow) {
     playButtonSound();
   }
@@ -538,6 +699,17 @@ function tick() {
     }
   }
 
+  for (const cam of cameraEntities) {
+    if (cam.canSeePoint(player.x, player.z, world.hasLineOfSight)) {
+      runState = 'caught';
+      stopAllAnimations();
+      ui.setPauseButtonVisible(false);
+      playCaughtSound();
+      ui.showMessage('Spotted by a camera! Press X to retry', true);
+      return;
+    }
+  }
+
   if (!hasTreasure && world.treasurePos) {
     const distToTreasure = Math.hypot(
       player.x - world.treasurePos.x,
@@ -562,6 +734,10 @@ function tick() {
       totalGhostsUsed += recorder.getGhostCount();
 
       if (currentLevelIndex + 1 < LEVELS.length) {
+        if (currentLevelIndex + 1 > highestUnlockedLevel) {
+          highestUnlockedLevel = currentLevelIndex + 1;
+          saveHighestUnlockedLevel(highestUnlockedLevel);
+        }
         ui.showLevelWon('Vault cleared!', () => {
           loadLevel(currentLevelIndex + 1, true);
         });
@@ -591,7 +767,7 @@ let fpsElapsed = 0;
 let currentFps = 60;
 
 function render(frameDt) {
-  const effectiveDt = isPaused ? 0 : frameDt;
+  const effectiveDt = isPaused || isLevelSelectOpen ? 0 : frameDt;
   renderElapsedSec += effectiveDt;
 
   fpsFrames += 1;
@@ -616,8 +792,16 @@ function render(frameDt) {
       guard.updateVisionGeometry(world.castRay);
     }
   }
+  for (const cam of cameraEntities) {
+    cam.syncMesh();
+    if (world) {
+      cam.updateVisionGeometry(world.castRay);
+    }
+  }
 
-  cameraCtrl.update(player.x, player.z, frameDt);
+  const isPanningNow = panPointerId !== null;
+  const shouldRecenter = !isPanningNow && player.isMoving;
+  cameraCtrl.update(player.x, player.z, frameDt, shouldRecenter, isPanningNow);
 
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -691,7 +875,7 @@ function loop(nowMs) {
   const frameDt = Math.min((nowMs - lastTimeMs) / 1000, 0.25);
   lastTimeMs = nowMs;
 
-  if (isStarted && !isPaused) {
+  if (isStarted && !isPaused && !isLevelSelectOpen) {
     accumulator += frameDt;
     let steps = 0;
     while (accumulator >= FIXED_DT && steps < MAX_TICKS_PER_FRAME) {

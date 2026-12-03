@@ -9,10 +9,13 @@ export const WALL_HEIGHT = 1.5;
 export const DEFAULT_RUN_SECONDS = 12;
 export const DEFAULT_MAX_GHOSTS = 3;
 
+// Set to false when ready to require clearing each level to unlock the next.
+export const UNLOCK_ALL_LEVELS = true;
+
 export const SCENE_BG_COLOR = 0x070b14;
 export const FOG_COLOR = 0x070b14;
-export const FOG_NEAR = 16;
-export const FOG_FAR = 38;
+export const FOG_NEAR = 22;
+export const FOG_FAR = 50;
 
 export const FLOOR_SIZE = 40;
 export const FLOOR_COLOR = 0x0f172a;
@@ -27,6 +30,8 @@ export const EXIT_COLOR = 0x10b981;
 export const START_PAD_COLOR = 0x3b82f6;
 export const LASER_COLOR = 0xff1e42;
 export const LASER_CORE_COLOR = 0xff9eb0;
+export const WARP_COLOR = 0xa855f7;
+export const WARP_CORE_COLOR = 0xd8b4fe;
 
 export const GUARD_COLOR = '#ef4444';
 export const GUARD_VISION_COLOR = 0xef4444;
@@ -35,15 +40,19 @@ export const GUARD_DEFAULT_FOV_DEG = 70;
 export const GUARD_DEFAULT_RANGE = 4.5;
 export const GUARD_DISTRACT_SECONDS = 2;
 export const GUARD_DISTRACT_TICKS = GUARD_DISTRACT_SECONDS * TICK_RATE;
+export const CAMERA_VISION_COLOR = 0xf59e0b;
 export const VISION_RAY_SEGMENTS = 48;
 
 export const GHOST_TRAIL_MAX_POINTS = 22;
 export const GHOST_TRAIL_INTERVAL_TICKS = 2;
+export const GHOST_TRAIL_TELEPORT_BREAK = 1.5;
 
 export const TREASURE_PICKUP_RADIUS = 0.75;
 export const EXIT_TRIGGER_RADIUS = 0.45;
 export const BUTTON_TRIGGER_RADIUS = 0.4;
 export const LASER_HIT_RADIUS = 0.3;
+export const WARP_TRIGGER_RADIUS = 0.42;
+export const WARP_COOLDOWN_TICKS = 45;
 export const DOOR_SLIDE_SPEED = 10;
 export const COLLISION_EPSILON = 1e-5;
 
@@ -73,6 +82,7 @@ export const CAMERA_LERP_SPEED = 8;
 export const DEFAULT_PLAYER_NAME = 'Shade';
 export const MAX_NAME_LENGTH = 14;
 export const STORAGE_KEY = 'ten_seconds_ago_profile';
+export const PROGRESS_STORAGE_KEY = 'ten_seconds_ago_unlocked';
 
 export const LABEL_HEIGHT_OFFSET = 1.5;
 
