@@ -3,7 +3,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="screen-orientation" content="landscape" />
   <title>Ten Seconds Ago</title>
   <script type="importmap">
     {
@@ -275,14 +278,16 @@
       transform: translateX(-50%);
       padding: 6px 14px;
       border-radius: 8px;
-      background: rgba(11, 18, 32, 0.76);
+      background: rgba(11, 18, 32, 0.82);
       border: 1px solid rgba(96, 165, 250, 0.25);
       color: #93c5fd;
       font-size: 13px;
-      white-space: nowrap;
+      line-height: 1.35;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      width: max-content;
       max-width: calc(100vw - 32px);
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     #hud-bottom {
@@ -308,10 +313,87 @@
         display: none;
       }
       #hud-hint {
-        bottom: 12px;
+        bottom: max(10px, env(safe-area-inset-bottom));
         font-size: 12px;
-        max-width: calc(100vw - 290px);
+        padding: 5px 10px;
+        /* leave room for joystick (left) and action buttons (right) */
+        max-width: calc(100vw - 300px);
       }
+    }
+
+    /* Short landscape screens (phones): compact HUD */
+    @media (max-height: 520px) {
+      #hud-top-left {
+        top: 8px;
+        left: max(8px, env(safe-area-inset-left));
+        padding: 6px 10px;
+        min-width: 0;
+        gap: 2px;
+        font-size: 12px;
+      }
+      #hud-level-name { font-size: 12px; }
+      #hud-top-center {
+        top: 8px;
+        padding: 4px 12px;
+        font-size: 16px;
+      }
+      #pause-btn {
+        top: 8px;
+        right: max(8px, env(safe-area-inset-right));
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      #hud-message {
+        top: 30%;
+        padding: 10px 16px;
+        font-size: 15px;
+        max-width: calc(100vw - 32px);
+      }
+      .title-card, .level-select-card {
+        max-height: calc(100vh - 24px);
+        overflow-y: auto;
+      }
+    }
+
+    /* Portrait on touch devices: ask the player to rotate */
+    #rotate-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: #070b14;
+      color: #e6edf7;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 18px;
+      text-align: center;
+      padding: 24px;
+      pointer-events: auto;
+    }
+    #rotate-overlay .rotate-icon {
+      width: 64px;
+      height: 104px;
+      border: 4px solid #60a5fa;
+      border-radius: 12px;
+      animation: rotate-hint 2.2s ease-in-out infinite;
+    }
+    #rotate-overlay p {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    #rotate-overlay small {
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 400;
+    }
+    @keyframes rotate-hint {
+      0%, 20% { transform: rotate(0deg); }
+      60%, 100% { transform: rotate(-90deg); }
+    }
+    @media (orientation: portrait) and (pointer: coarse) {
+      #rotate-overlay { display: flex; }
     }
 
     #pause-overlay {
@@ -602,6 +684,11 @@
   </style>
 </head>
 <body>
+  <div id="rotate-overlay">
+    <div class="rotate-icon"></div>
+    <p>Please rotate your device to landscape</p>
+    <small>Ten Seconds Ago plays best sideways</small>
+  </div>
   <canvas id="game-canvas"></canvas>
   <div id="labels-layer"></div>
 
@@ -685,6 +772,31 @@
     </div>
   </div>
 
+  <script>
+    // On touch devices, try fullscreen + landscape lock when the player taps Start / a level.
+    // (Android Chrome allows the lock in fullscreen; iOS Safari doesn't, so the rotate overlay covers it.)
+    (function () {
+      var isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      if (!isTouch) return;
+      function goLandscape() {
+        try {
+          var el = document.documentElement;
+          var req = el.requestFullscreen || el.webkitRequestFullscreen;
+          var p = req && !document.fullscreenElement ? req.call(el) : null;
+          var lock = function () {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(function () {});
+            }
+          };
+          if (p && p.then) { p.then(lock).catch(function () {}); } else { lock(); }
+        } catch (e) {}
+      }
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t && t.closest && t.closest('#start-btn, .level-card-btn')) goLandscape();
+      }, true);
+    })();
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
