@@ -80,7 +80,7 @@ export const CAMERA_DISTANCE = 15;
 export const CAMERA_LERP_SPEED = 8;
 
 // Phone / touch tuning (lower = more zoomed in; desktop uses CAMERA_DISTANCE)
-export const MOBILE_CAMERA_DISTANCE = 15;
+export const MOBILE_CAMERA_DISTANCE = 12.5;
 
 export const DEFAULT_PLAYER_NAME = 'Shade';
 export const MAX_NAME_LENGTH = 14;

@@ -38,8 +38,8 @@ export function createInput() {
       }
       .touch-joystick {
         position: fixed;
-        left: 22px;
-        bottom: 22px;
+        left: calc(56px + env(safe-area-inset-left, 0px));
+        bottom: calc(40px + env(safe-area-inset-bottom, 0px));
         width: 116px;
         height: 116px;
         border-radius: 50%;
@@ -64,8 +64,8 @@ export function createInput() {
       }
       .touch-actions {
         position: fixed;
-        right: 22px;
-        bottom: 22px;
+        right: calc(56px + env(safe-area-inset-right, 0px));
+        bottom: calc(40px + env(safe-area-inset-bottom, 0px));
         display: flex;
         flex-direction: column;
         gap: 9px;
